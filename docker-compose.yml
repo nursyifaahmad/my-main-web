@@ -1,0 +1,41 @@
+services:
+  web:
+    container_name: nursyifa-project
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      DATA_DIR: /app/data
+    ports:
+      # Bind ke localhost Mini PC agar trafik publik hanya masuk via Cloudflare Tunnel
+      # Ubah ke "${PORT:-3000}:3000" jika ingin diakses langsung dari jaringan LAN
+      - "127.0.0.1:${PORT:-3000}:3000"
+    volumes:
+      # Volume persisten untuk database SQLite (nursyifa.db) dan gambar upload (uploads/)
+      - ./data:/app/data
+    mem_limit: 512m
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Opsional: Jalankan Cloudflare Tunnel langsung dari Docker Compose ini
+  # Aktifkan dengan mengisi CLOUDFLARE_TUNNEL_TOKEN di .env lalu jalankan:
+  #   docker compose --profile tunnel up -d --build
+  cloudflared:
+    container_name: nursyifa-cloudflared
+    image: cloudflare/cloudflared:latest
+    profiles:
+      - tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      web:
+        condition: service_healthy

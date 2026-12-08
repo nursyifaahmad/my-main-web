@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="bg-i" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#020617"/>
+      <stop offset="60%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#134E4A"/>
+    </linearGradient>
+    <linearGradient id="area-i" x1="0" y1="220" x2="0" y2="395" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14B8A6" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#14B8A6" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg-i)"/>
+  <rect x="64" y="48" width="672" height="404" rx="18" fill="#0B1120" stroke="#14B8A6" stroke-opacity="0.3" stroke-width="1.5"/>
+  <!-- Top Metric Gauges -->
+  <rect x="88" y="76" width="196" height="114" rx="14" fill="#111827" stroke="#1E293B"/>
+  <circle cx="142" cy="133" r="32" stroke="#1E293B" stroke-width="8"/>
+  <path d="M142 101 A32 32 0 1 1 114 148" stroke="#10B981" stroke-width="8" stroke-linecap="round"/>
+  <rect x="192" y="114" width="68" height="8" rx="4" fill="#94A3B8"/>
+  <rect x="192" y="132" width="54" height="14" rx="4" fill="#F8FAFC"/>
+  <rect x="192" y="156" width="72" height="6" rx="3" fill="#34D399"/>
+
+  <rect x="302" y="76" width="196" height="114" rx="14" fill="#111827" stroke="#1E293B"/>
+  <circle cx="356" cy="133" r="32" stroke="#1E293B" stroke-width="8"/>
+  <path d="M356 101 A32 32 0 0 1 386 144" stroke="#38BDF8" stroke-width="8" stroke-linecap="round"/>
+  <rect x="406" y="114" width="68" height="8" rx="4" fill="#94A3B8"/>
+  <rect x="406" y="132" width="54" height="14" rx="4" fill="#F8FAFC"/>
+  <rect x="406" y="156" width="72" height="6" rx="3" fill="#38BDF8"/>
+
+  <rect x="516" y="76" width="196" height="114" rx="14" fill="#111827" stroke="#1E293B"/>
+  <circle cx="570" cy="133" r="32" stroke="#1E293B" stroke-width="8"/>
+  <path d="M570 101 A32 32 0 1 1 540 120" stroke="#F59E0B" stroke-width="8" stroke-linecap="round"/>
+  <rect x="620" y="114" width="68" height="8" rx="4" fill="#94A3B8"/>
+  <rect x="620" y="132" width="54" height="14" rx="4" fill="#F8FAFC"/>
+  <rect x="620" y="156" width="72" height="6" rx="3" fill="#FBBF24"/>
+  <!-- Telemetry Chart -->
+  <rect x="88" y="210" width="624" height="218" rx="14" fill="#111827" stroke="#1E293B"/>
+  <line x1="112" y1="265" x2="688" y2="265" stroke="#1E293B"/>
+  <line x1="112" y1="315" x2="688" y2="315" stroke="#1E293B"/>
+  <line x1="112" y1="365" x2="688" y2="365" stroke="#1E293B"/>
+  <path d="M112 355 L176 320 L240 332 L304 282 L368 296 L432 252 L496 270 L560 236 L624 260 L688 242 L688 395 L112 395 Z" fill="url(#area-i)"/>
+  <path d="M112 355 L176 320 L240 332 L304 282 L368 296 L432 252 L496 270 L560 236 L624 260 L688 242" stroke="#2DD4BF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="432" cy="252" r="6" fill="#2DD4BF"/>
+  <circle cx="560" cy="236" r="6" fill="#10B981"/>
+</svg>

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Git post-commit hook: otomatis push ke GitHub setiap kali commit lokal selesai.
+# Untuk melewati auto-push sementara pada 1 commit:
+#   SKIP_AUTO_PUSH=1 git commit -m "pesan"
+
+if [ "$SKIP_AUTO_PUSH" = "1" ]; then
+  echo "[auto-push] Dilewati karena SKIP_AUTO_PUSH=1"
+  exit 0
+fi
+
+if git remote get-url origin >/dev/null 2>&1; then
+  BRANCH=$(git rev-parse --abbrev-ref HEAD)
+  if [ "$BRANCH" = "HEAD" ]; then
+    echo "[auto-push] Detached HEAD terdeteksi, push dilewati."
+    exit 0
+  fi
+  echo "[auto-push] Mengirim commit terbaru ke GitHub (origin/$BRANCH)..."
+  git push -u origin "$BRANCH" || echo "[auto-push] Peringatan: gagal push otomatis ke GitHub (cek koneksi internet atau login GitHub). Commit lokal tetap tersimpan aman."
+else
+  echo "[auto-push] Remote 'origin' belum terhubung. Tambahkan remote GitHub terlebih dahulu:"
+  echo "            git remote add origin https://github.com/<username>/<repo>.git"
+fi

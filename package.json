@@ -1,0 +1,33 @@
+{
+  "name": "nursyifa-project",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Website etalase karya Nursyifa Project (an.my.id) dengan Portal Admin CRUD dan SQLite",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "save": "node scripts/git-save.mjs",
+    "verify:api": "node scripts/verify-api.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^0.511.0",
+    "next": "^15.3.5",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.1",
+    "@tailwindcss/postcss": "^4.1.10",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "eslint": "^9.29.0",
+    "eslint-config-next": "^15.3.5",
+    "tailwindcss": "^4.1.10",
+    "typescript": "^5.8.3"
+  }
+}
