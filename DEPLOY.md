@@ -16,8 +16,8 @@ docker compose version
 Clone repository dari GitHub:
 
 ```bash
-git clone https://github.com/nursyifaahmad/nursyifa-project.git
-cd nursyifa-project
+git clone https://github.com/nursyifaahmad/my-main-web.git
+cd my-main-web
 ```
 
 Siapkan folder persisten `data/uploads` (agar kepemilikan folder sesuai user non-root `uid 1000`):
@@ -115,7 +115,7 @@ Portal Admin (`/admin`) sudah dilengkapi autentikasi cookie terenkripsi, hash pa
 
 ### Update dari GitHub
 ```bash
-cd nursyifa-project
+cd my-main-web
 git pull origin main
 docker compose up -d --build
 ```
