@@ -1,0 +1,3 @@
+# Pastikan skrip shell dan Git hooks selalu memakai LF agar kompatibel di Windows & Linux Mini PC
+.githooks/* text eol=lf
+*.sh text eol=lf
