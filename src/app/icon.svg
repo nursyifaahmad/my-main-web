@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="nursyifa-bg" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#nursyifa-bg)"/>
+  <rect x="3" y="3" width="58" height="58" rx="15" stroke="#6EE7B7" stroke-opacity="0.35" stroke-width="2"/>
+  <path
+    d="M17 45V19L35.5 41.5V19"
+    stroke="#FFFFFF"
+    stroke-width="6.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="47" cy="42" r="5.2" fill="#FFFFFF"/>
+  <path
+    d="M47 19V30"
+    stroke="#FFFFFF"
+    stroke-width="6"
+    stroke-linecap="round"
+  />
+</svg>
