@@ -13,9 +13,9 @@ services:
       HOSTNAME: "0.0.0.0"
       DATA_DIR: /app/data
     ports:
-      # Bind ke localhost Mini PC agar trafik publik hanya masuk via Cloudflare Tunnel
-      # Ubah ke "${PORT:-3000}:3000" jika ingin diakses langsung dari jaringan LAN
-      - "127.0.0.1:${PORT:-3000}:3000"
+      # Default BIND_HOST=0.0.0.0 agar bisa diakses lewat localhost (Cloudflare Tunnel), Tailscale, & LAN
+      # Ubah BIND_HOST=127.0.0.1 di .env jika ingin membatasi akses hanya dari localhost Mini PC
+      - "${BIND_HOST:-0.0.0.0}:${PORT:-3000}:3000"
     volumes:
       # Volume persisten untuk database SQLite (nursyifa.db) dan gambar upload (uploads/)
       - ./data:/app/data
@@ -35,7 +35,7 @@ services:
     profiles:
       - tunnel
     restart: unless-stopped
-    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
     depends_on:
       web:
         condition: service_healthy

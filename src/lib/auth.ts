@@ -38,11 +38,13 @@ export function shouldUseSecureCookie(request?: Request): boolean {
   if (process.env.COOKIE_SECURE === "false") return false;
   if (request) {
     const proto = request.headers.get("x-forwarded-proto");
-    if (proto === "https") return true;
+    if (proto) {
+      return proto.split(",")[0].trim().toLowerCase() === "https";
+    }
     try {
-      if (new URL(request.url).protocol === "https:") return true;
+      return new URL(request.url).protocol === "https:";
     } catch {
-      // ignore
+      return false;
     }
   }
   return process.env.NODE_ENV === "production";

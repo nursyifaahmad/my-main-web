@@ -41,7 +41,8 @@ ADMIN_USERNAME=admin
 ADMIN_PASSWORD=GantiDenganPasswordKuatAnda!
 SESSION_SECRET=GantiDenganOutputOpensslRandHex32
 DATA_DIR=./data
-COOKIE_SECURE=true
+COOKIE_SECURE=auto
+BIND_HOST=0.0.0.0
 PORT=3000
 ```
 
