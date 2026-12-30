@@ -505,3 +505,21 @@ export function updateAdminPassword(id: number, newPasswordHash: string): void {
     "UPDATE admin_users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?"
   ).run(newPasswordHash, id);
 }
+
+export function getNextSortOrder(): number {
+  const db = getDb();
+  const row = db
+    .prepare("SELECT COALESCE(MAX(sort_order), 0) as maxOrder FROM projects")
+    .get() as { maxOrder: number } | undefined;
+  return Number(row?.maxOrder ?? 0) + 1;
+}
+
+export function getDistinctCategories(): string[] {
+  const db = getDb();
+  const rows = db
+    .prepare(
+      "SELECT DISTINCT category FROM projects WHERE TRIM(category) != '' ORDER BY category ASC"
+    )
+    .all() as unknown as Array<{ category: string }>;
+  return rows.map((r) => String(r.category));
+}

@@ -211,7 +211,127 @@ async function main() {
   );
   console.log("  [OK] Delete project + cleanup gambar upload otomatis");
 
-  console.log("\n[PASS] Semua 13 pengujian API Nursyifa Project berhasil!");
+  // 14. Proteksi endpoint AI tanpa sesi -> 401
+  const unauthAiRes = await fetch(`${BASE_URL}/api/admin/ai-settings`);
+  assert.equal(unauthAiRes.status, 401, "GET /api/admin/ai-settings tanpa sesi harus 401");
+  const unauthAnalyzeRes = await fetch(`${BASE_URL}/api/admin/projects/analyze`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url: "https://example.com" }),
+  });
+  assert.equal(unauthAnalyzeRes.status, 401, "POST /api/admin/projects/analyze tanpa sesi harus 401");
+  console.log("  [OK] Proteksi endpoint /api/admin/ai-settings & analyze tanpa sesi -> 401");
+
+  // 15. SSRF Guard menolak alamat lokal, metadata cloud, dan IP Tailscale/privat
+  for (const blockedUrl of [
+    "http://127.0.0.1:3000",
+    "http://169.254.169.254/latest/meta-data",
+    "http://100.98.183.112:4030",
+    "http://localhost:3000",
+  ]) {
+    const ssrfRes = await fetch(`${BASE_URL}/api/admin/projects/analyze`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: cookieHeader,
+      },
+      body: JSON.stringify({ url: blockedUrl }),
+    });
+    assert.equal(
+      ssrfRes.status,
+      400,
+      `SSRF Guard harus menolak ${blockedUrl} dengan 400`
+    );
+  }
+  console.log("  [OK] SSRF Guard memblokir localhost, metadata cloud & IP privat");
+
+  // 16. AI Settings round-trip: enkripsi, masking & tidak bocor ke publik
+  const aiGetBefore = await fetch(`${BASE_URL}/api/admin/ai-settings`, {
+    headers: { Cookie: cookieHeader },
+  });
+  assert.equal(aiGetBefore.status, 200);
+  const originalAi = (await aiGetBefore.json()).settings;
+
+  const aiPutRes = await fetch(`${BASE_URL}/api/admin/ai-settings`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: cookieHeader,
+    },
+    body: JSON.stringify({
+      provider: "gemini",
+      model: "gemini-2.5-flash",
+      api_key: "AIzaTestSecretKey1234567890",
+      clear_api_key: false,
+      base_url: "",
+      auto_screenshot: false,
+    }),
+  });
+  assert.equal(aiPutRes.status, 200);
+  const savedAi = (await aiPutRes.json()).settings;
+  assert.equal(savedAi.has_api_key, true);
+  assert.equal(savedAi.api_key_masked, "AIza••••••7890");
+  assert.equal(savedAi.source, "database");
+
+  // Pastikan API publik tidak membocorkan API key AI
+  const pubAfterAi = await (await fetch(`${BASE_URL}/api/projects`)).text();
+  assert.ok(!pubAfterAi.includes("AIzaTestSecretKey"), "API key tidak boleh bocor ke /api/projects");
+
+  // Bersihkan test key dan kembalikan konfigurasi awal
+  const aiRestoreRes = await fetch(`${BASE_URL}/api/admin/ai-settings`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: cookieHeader,
+    },
+    body: JSON.stringify({
+      provider: originalAi.provider,
+      model: originalAi.model,
+      api_key: "",
+      clear_api_key: true,
+      base_url: originalAi.base_url || "",
+      auto_screenshot: false,
+    }),
+  });
+  assert.equal(aiRestoreRes.status, 200);
+  console.log("  [OK] Enkripsi, masking & isolasi API Key AI di /api/admin/ai-settings");
+
+  // 17. Analisis URL publik nyata (example.com) + kembalikan auto_screenshot
+  const analyzeRes = await fetch(`${BASE_URL}/api/admin/projects/analyze`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: cookieHeader,
+    },
+    body: JSON.stringify({ url: "https://example.com" }),
+  });
+  assert.equal(analyzeRes.status, 200, "POST /api/admin/projects/analyze untuk URL publik harus 200");
+  const analyzeJson = await analyzeRes.json();
+  assert.ok(analyzeJson.result?.title, "Hasil analisis harus punya title");
+  assert.ok(analyzeJson.result?.summary?.length >= 10, "Hasil analisis harus punya summary");
+  assert.ok(analyzeJson.result?.sort_order >= 1, "sort_order otomatis harus >= 1");
+
+  // Kembalikan auto_screenshot sesuai nilai semula
+  await fetch(`${BASE_URL}/api/admin/ai-settings`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: cookieHeader,
+    },
+    body: JSON.stringify({
+      provider: originalAi.provider,
+      model: originalAi.model,
+      api_key: "",
+      clear_api_key: false,
+      base_url: originalAi.base_url || "",
+      auto_screenshot: originalAi.auto_screenshot,
+    }),
+  });
+  console.log(
+    `  [OK] Analisis URL publik (${analyzeJson.result.title} · sort_order=${analyzeJson.result.sort_order})`
+  );
+
+  console.log("\n[PASS] Semua 17 pengujian API Nursyifa Project berhasil!");
 }
 
 main().catch((err) => {

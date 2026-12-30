@@ -199,3 +199,65 @@ export function validateImageMagicBytes(buffer: Buffer): ValidatedImage | null {
 
   return null;
 }
+
+export function normalizeHttpUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const withScheme = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    if (!parsed.hostname || !parsed.hostname.includes(".")) {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+export const analyzeUrlSchema = z.object({
+  url: z
+    .string()
+    .trim()
+    .min(3, "Masukkan URL website terlebih dahulu")
+    .max(2048, "URL terlalu panjang")
+    .transform((val, ctx) => {
+      const normalized = normalizeHttpUrl(val);
+      if (!normalized) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Format URL website tidak valid (contoh: https://an.my.id)",
+        });
+        return z.NEVER;
+      }
+      return normalized;
+    }),
+});
+
+export const aiSettingsInputSchema = z.object({
+  provider: z.enum(["gemini", "openai", "groq", "openrouter"]),
+  model: z.string().trim().min(1, "Nama model wajib diisi").max(120),
+  api_key: z.string().trim().max(512).optional().default(""),
+  clear_api_key: z.boolean().optional().default(false),
+  base_url: optionalSafeUrl,
+  auto_screenshot: z.boolean().optional().default(true),
+});
+
+export const aiAnalysisOutputSchema = z.object({
+  title: z.string().trim().min(2).max(120),
+  tagline: z.string().trim().max(200).optional().default(""),
+  summary: z.string().trim().min(10).max(3000),
+  category: z.string().trim().min(1).max(50).default("Web App"),
+  status: z.enum(["live", "beta", "maintenance"]).default("live"),
+  tech_stack: z
+    .array(z.string().trim().min(1).max(32))
+    .max(8)
+    .optional()
+    .default([]),
+  featured: z.boolean().optional().default(false),
+});

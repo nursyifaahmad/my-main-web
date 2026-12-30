@@ -1,16 +1,24 @@
 "use client";
 
 import {
+  AlertTriangle,
+  CheckCircle2,
   ImagePlus,
   Link2,
   Loader2,
   Plus,
+  Sparkles,
   Trash2,
   Upload,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { Project, ProjectStatus } from "@/lib/types";
+import type {
+  Project,
+  ProjectStatus,
+  WebsiteAnalysisResult,
+} from "@/lib/types";
 
 interface ProjectFormModalProps {
   open: boolean;
@@ -26,6 +34,7 @@ const SUGGESTED_CATEGORIES = [
   "Company Profile",
   "Edukasi",
   "Tools",
+  "Portofolio",
 ];
 
 export function ProjectFormModal({
@@ -48,6 +57,15 @@ export function ProjectFormModal({
   const [featured, setFeatured] = useState(false);
   const [isPublished, setIsPublished] = useState(true);
 
+  const [analyzing, setAnalyzing] = useState(false);
+  const [aiFeedback, setAiFeedback] = useState<{
+    usedAi: boolean;
+    providerLabel: string;
+    model: string;
+    thumbnailSource: "og_image" | "screenshot" | "none";
+    warnings: string[];
+  } | null>(null);
+
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +75,8 @@ export function ProjectFormModal({
     if (!open) return;
     setError(null);
     setTechInput("");
+    setAnalyzing(false);
+    setAiFeedback(null);
 
     if (editingProject) {
       setTitle(editingProject.title);
@@ -90,6 +110,73 @@ export function ProjectFormModal({
   }, [open, editingProject]);
 
   if (!open) return null;
+
+  const handleAnalyzeWithAi = async () => {
+    const trimmedUrl = url.trim();
+    if (!trimmedUrl || trimmedUrl === "https://" || trimmedUrl === "http://") {
+      setError("Masukkan atau tempel URL website terlebih dahulu sebelum analisis AI.");
+      return;
+    }
+
+    setError(null);
+    setAiFeedback(null);
+    setAnalyzing(true);
+
+    try {
+      const res = await fetch("/api/admin/projects/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: trimmedUrl }),
+      });
+
+      const data = (await res.json()) as {
+        result?: WebsiteAnalysisResult;
+        error?: string;
+      };
+
+      if (!res.ok || !data.result) {
+        setError(
+          data.error || "Gagal menganalisis website. Pastikan URL valid dan dapat diakses."
+        );
+        return;
+      }
+
+      const analyzed = data.result;
+      setTitle(analyzed.title);
+      setUrl(analyzed.url);
+      setTagline(analyzed.tagline);
+      setSummary(analyzed.summary);
+      setCategory(analyzed.category);
+      setStatus(analyzed.status);
+      setTechStack(analyzed.tech_stack);
+      setTechInput("");
+
+      if (analyzed.thumbnail_url) {
+        setThumbnailUrl(analyzed.thumbnail_url);
+        setThumbnailMode(
+          analyzed.thumbnail_url.startsWith("http") ? "url" : "upload"
+        );
+      }
+
+      if (!editingProject) {
+        setSortOrder(analyzed.sort_order);
+        setFeatured(analyzed.featured);
+        setIsPublished(analyzed.is_published);
+      }
+
+      setAiFeedback({
+        usedAi: analyzed.meta.used_ai,
+        providerLabel: analyzed.meta.provider_label,
+        model: analyzed.meta.model,
+        thumbnailSource: analyzed.meta.thumbnail_source,
+        warnings: analyzed.meta.warnings,
+      });
+    } catch {
+      setError("Gagal terhubung ke server saat menganalisis website.");
+    } finally {
+      setAnalyzing(false);
+    }
+  };
 
   const addTechTag = (raw: string) => {
     const items = raw
@@ -205,9 +292,16 @@ export function ProjectFormModal({
     }
   };
 
+  const thumbnailSourceLabel =
+    aiFeedback?.thumbnailSource === "og_image"
+      ? "Thumbnail diambil dari og:image website"
+      : aiFeedback?.thumbnailSource === "screenshot"
+        ? "Thumbnail diambil lewat screenshot otomatis"
+        : "Thumbnail belum terisi otomatis";
+
   return (
     <div
-      className="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm"
+      className="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="project-form-title"
@@ -242,6 +336,109 @@ export function ProjectFormModal({
           onSubmit={handleSubmit}
           className="flex-1 space-y-5 overflow-y-auto px-6 py-5"
         >
+          {/* AI Auto-Fill Card */}
+          <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 via-teal-50/50 to-white p-4 shadow-xs dark:border-emerald-500/30 dark:from-emerald-950/40 dark:via-teal-950/20 dark:to-slate-900">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs">
+                  <Sparkles className="h-3.5 w-3.5" />
+                </span>
+                <div>
+                  <p className="text-xs font-bold text-slate-900 dark:text-white">
+                    Isi Otomatis dengan AI
+                  </p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                    Tempel link website, lalu klik tombol untuk mengisi seluruh form & thumbnail otomatis.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                id="pf-ai-url"
+                type="text"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    if (!analyzing) {
+                      void handleAnalyzeWithAi();
+                    }
+                  }
+                }}
+                placeholder="Tempel link website, misal: https://app.an.my.id"
+                disabled={analyzing}
+                className="flex-1 rounded-xl border border-emerald-200 bg-white px-3.5 py-2.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-60 dark:border-emerald-500/30 dark:bg-slate-950/80 dark:text-white"
+              />
+              <button
+                type="button"
+                onClick={handleAnalyzeWithAi}
+                disabled={analyzing || saving}
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-emerald-600/20 transition-all hover:from-emerald-500 hover:to-teal-500 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {analyzing ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Menganalisis...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {editingProject ? "Analisis Ulang AI" : "Analisis dengan AI"}
+                  </>
+                )}
+              </button>
+            </div>
+
+            {analyzing && (
+              <p className="mt-2.5 flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                Membaca konten halaman, mendeteksi tech stack, mengambil thumbnail & menyusun ringkasan...
+              </p>
+            )}
+
+            {aiFeedback && (
+              <div
+                className={`mt-3 rounded-xl px-3.5 py-2.5 text-xs ${
+                  aiFeedback.usedAi
+                    ? "border border-emerald-200 bg-emerald-50/90 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-950/50 dark:text-emerald-200"
+                    : "border border-amber-200 bg-amber-50/90 text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200"
+                }`}
+              >
+                <div className="flex items-start gap-2">
+                  {aiFeedback.usedAi ? (
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  )}
+                  <div className="space-y-1">
+                    <p className="font-semibold">
+                      {aiFeedback.usedAi
+                        ? `Form diisi otomatis oleh ${aiFeedback.providerLabel} (${aiFeedback.model}) · ${thumbnailSourceLabel}.`
+                        : `Form diisi dari metadata website · ${thumbnailSourceLabel}.`}
+                    </p>
+                    {aiFeedback.warnings.map((warning, idx) => (
+                      <p key={idx} className="opacity-90">
+                        {warning}
+                      </p>
+                    ))}
+                    {!aiFeedback.usedAi && (
+                      <Link
+                        href="/admin/settings#konfigurasi-ai"
+                        onClick={onClose}
+                        className="inline-flex items-center gap-1 font-bold underline hover:opacity-80"
+                      >
+                        Atur API Key AI di Pengaturan →
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
           {error && (
             <div
               role="alert"
@@ -601,7 +798,7 @@ export function ProjectFormModal({
           <button
             type="submit"
             form="project-crud-form"
-            disabled={saving || uploading}
+            disabled={saving || uploading || analyzing}
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 transition-all hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60"
           >
             {saving ? (

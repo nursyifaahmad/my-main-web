@@ -68,3 +68,47 @@ export interface SessionPayload {
   iat: number;
   exp: number;
 }
+
+export type AiProvider = "gemini" | "openai" | "groq" | "openrouter";
+
+export interface AiProviderPreset {
+  id: AiProvider;
+  label: string;
+  defaultModel: string;
+  suggestedModels: string[];
+  defaultBaseUrl: string;
+  keyUrl: string;
+  keyHint: string;
+}
+
+export interface AiSettingsPublic {
+  provider: AiProvider;
+  model: string;
+  base_url: string;
+  auto_screenshot: boolean;
+  has_api_key: boolean;
+  api_key_masked: string;
+  source: "database" | "env" | "none";
+}
+
+export interface WebsiteAnalysisResult {
+  title: string;
+  url: string;
+  tagline: string;
+  summary: string;
+  thumbnail_url: string;
+  category: string;
+  status: ProjectStatus;
+  sort_order: number;
+  tech_stack: string[];
+  featured: boolean;
+  is_published: boolean;
+  meta: {
+    used_ai: boolean;
+    provider_label: string;
+    model: string;
+    thumbnail_source: "og_image" | "screenshot" | "none";
+    http_status: number | null;
+    warnings: string[];
+  };
+}
