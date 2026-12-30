@@ -4,15 +4,15 @@ export const AI_PROVIDER_PRESETS: Record<AiProvider, AiProviderPreset> = {
   gemini: {
     id: "gemini",
     label: "Google Gemini (Rekomendasi)",
-    defaultModel: "gemini-2.5-flash",
+    defaultModel: "gemini-3.8-flash",
     suggestedModels: [
-      "gemini-2.5-flash",
-      "gemini-2.5-flash-lite",
-      "gemini-2.0-flash",
+      "gemini-3.8-flash",
+      "gemini-3.5-flash-lite",
+      "gemini-helium",
     ],
     defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
     keyUrl: "https://aistudio.google.com/apikey",
-    keyHint: "AIza...",
+    keyHint: "AIza... atau AQ....",
   },
   openai: {
     id: "openai",

@@ -135,6 +135,6 @@ tar -czvf backup-nursyifa-$(date +%F).tar.gz data/
 Anda dapat mengisi otomatis seluruh form **Tambah Website** cukup dengan menempelkan URL website:
 
 1. Login ke Portal Admin (`https://an.my.id/admin`) -> menu **Pengaturan** -> bagian **Konfigurasi AI Auto-Fill Website**.
-2. Pilih provider (default **Google Gemini** `gemini-2.5-flash`, atau **Groq**, **OpenAI**, **OpenRouter**), lalu masukkan API Key Anda (API Key otomatis dienkripsi AES-256-GCM di SQLite).
+2. Pilih provider (default **Google Gemini** `gemini-3.8-flash`, atau **Groq**, **OpenAI**, **OpenRouter**), lalu masukkan API Key Anda (API Key otomatis dienkripsi AES-256-GCM di SQLite). Klik **Muat Model Aktif** untuk menarik daftar model terbaru langsung dari API Key Anda.
 3. Klik **Uji Koneksi AI** -> **Simpan Konfigurasi AI**.
 4. *(Alternatif)* Anda juga dapat mengisi `AI_PROVIDER`, `AI_MODEL`, dan `AI_API_KEY` langsung di file `.env` server.

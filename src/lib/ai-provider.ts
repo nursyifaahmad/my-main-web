@@ -28,21 +28,40 @@ function extractJsonText(raw: string): string {
   return trimmed;
 }
 
+function extractProviderErrorDetail(rawDetail: string): string {
+  const trimmed = rawDetail.trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = JSON.parse(trimmed) as {
+      error?: { message?: string } | string;
+      message?: string;
+    };
+    if (typeof parsed.error === "string") return parsed.error.slice(0, 180);
+    if (parsed.error && typeof parsed.error.message === "string") {
+      return parsed.error.message.slice(0, 180);
+    }
+    if (typeof parsed.message === "string") return parsed.message.slice(0, 180);
+  } catch {
+    // bukan JSON
+  }
+  return trimmed.slice(0, 180);
+}
+
 function mapProviderHttpError(
   status: number,
   providerLabel: string,
   detail: string
 ): string {
+  const shortDetail = extractProviderErrorDetail(detail);
   if (status === 401 || status === 403) {
-    return `API Key ${providerLabel} tidak valid atau ditolak (${status}). Periksa kembali di menu Pengaturan.`;
+    return `API Key ${providerLabel} tidak valid atau ditolak (${status})${shortDetail ? `: ${shortDetail}` : "."}`;
   }
   if (status === 404) {
-    return `Model AI tidak ditemukan pada ${providerLabel}. Periksa nama model di menu Pengaturan.`;
+    return `Model AI tidak ditemukan pada ${providerLabel}${shortDetail ? ` (${shortDetail})` : ""}. Klik "Muat Model Aktif" untuk melihat daftar model yang tersedia.`;
   }
   if (status === 429) {
     return `Batas kuota / rate limit ${providerLabel} tercapai (429). Coba lagi sebentar atau ganti model.`;
   }
-  const shortDetail = detail.slice(0, 180).trim();
   return `Permintaan ke ${providerLabel} gagal (${status})${shortDetail ? `: ${shortDetail}` : "."}`;
 }
 
@@ -54,8 +73,9 @@ async function callGeminiJson(
   const baseUrl = (
     config.baseUrl || AI_PROVIDER_PRESETS.gemini.defaultBaseUrl
   ).replace(/\/+$/, "");
+  const cleanModel = config.model.trim().replace(/^models\//i, "");
   const endpoint = `${baseUrl}/models/${encodeURIComponent(
-    config.model
+    cleanModel
   )}:generateContent`;
 
   const response = await fetch(endpoint, {
@@ -211,7 +231,143 @@ export async function testAiConnection(
     ok: true,
     latencyMs: Date.now() - start,
     providerLabel: AI_PROVIDER_PRESETS[config.provider].label,
-    model: config.model,
+    model: config.model.trim().replace(/^models\//i, ""),
+  };
+}
+
+export interface AvailableAiModel {
+  id: string;
+  label: string;
+}
+
+export async function listAvailableModels(
+  config: ResolvedAiConfig
+): Promise<{ providerLabel: string; models: AvailableAiModel[] }> {
+  if (!config.apiKey) {
+    throw new Error("API Key belum diisi. Masukkan API Key terlebih dahulu.");
+  }
+
+  const preset = AI_PROVIDER_PRESETS[config.provider];
+  const baseUrl = (config.baseUrl || preset.defaultBaseUrl).replace(/\/+$/, "");
+
+  if (config.provider === "gemini") {
+    const response = await fetch(`${baseUrl}/models?pageSize=100`, {
+      method: "GET",
+      signal: AbortSignal.timeout(15000),
+      headers: {
+        "x-goog-api-key": config.apiKey,
+        Accept: "application/json",
+      },
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      throw new Error(
+        mapProviderHttpError(response.status, preset.label, errText)
+      );
+    }
+
+    const data = (await response.json()) as {
+      models?: Array<{
+        name?: string;
+        displayName?: string;
+        supportedGenerationMethods?: string[];
+      }>;
+    };
+
+    const excluded = /(embedding|imagen|veo|aqa|tts|audio|robotics|computer-use)/i;
+    const rawModels = (data.models || [])
+      .filter((m) => {
+        const methods = m.supportedGenerationMethods || [];
+        const id = (m.name || "").replace(/^models\//i, "");
+        return (
+          id.length > 0 &&
+          methods.includes("generateContent") &&
+          !excluded.test(id)
+        );
+      })
+      .map((m) => {
+        const id = (m.name || "").replace(/^models\//i, "");
+        return {
+          id,
+          label: m.displayName?.trim() || id,
+        };
+      });
+
+    // Prioritaskan model Flash / Helium / Gemini terbaru di urutan atas
+    rawModels.sort((a, b) => {
+      const score = (id: string) => {
+        let s = 0;
+        if (/flash/i.test(id)) s += 40;
+        if (/helium/i.test(id)) s += 35;
+        if (/pro/i.test(id)) s += 20;
+        if (/lite/i.test(id)) s += 5;
+        if (/exp|preview/i.test(id)) s -= 5;
+        return s;
+      };
+      const diff = score(b.id) - score(a.id);
+      return diff !== 0 ? diff : b.id.localeCompare(a.id);
+    });
+
+    return {
+      providerLabel: preset.label,
+      models: rawModels.slice(0, 40),
+    };
+  }
+
+  // OpenAI / Groq / OpenRouter (/models)
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${config.apiKey}`,
+    Accept: "application/json",
+  };
+  if (config.provider === "openrouter") {
+    headers["HTTP-Referer"] =
+      process.env.NEXT_PUBLIC_SITE_URL || "https://an.my.id";
+    headers["X-Title"] = "Nursyifa Project";
+  }
+
+  const response = await fetch(`${baseUrl}/models`, {
+    method: "GET",
+    signal: AbortSignal.timeout(15000),
+    headers,
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => "");
+    throw new Error(
+      mapProviderHttpError(response.status, preset.label, errText)
+    );
+  }
+
+  const data = (await response.json()) as {
+    data?: Array<{ id?: string; name?: string }>;
+  };
+
+  const nonChat =
+    /(whisper|tts|dall-e|embedding|moderation|babbage|davinci|realtime|audio|transcribe|guard|rerank)/i;
+
+  const filtered = (data.data || [])
+    .filter((m) => Boolean(m.id) && !nonChat.test(String(m.id)))
+    .map((m) => ({
+      id: String(m.id),
+      label: m.name?.trim() || String(m.id),
+    }));
+
+  filtered.sort((a, b) => {
+    const score = (id: string) => {
+      let s = 0;
+      if (/:free$/i.test(id)) s += 50;
+      if (/flash|mini|70b|instant/i.test(id)) s += 25;
+      if (/gpt-4|gemini|llama-3/i.test(id)) s += 15;
+      return s;
+    };
+    const diff = score(b.id) - score(a.id);
+    return diff !== 0 ? diff : a.id.localeCompare(b.id);
+  });
+
+  return {
+    providerLabel: preset.label,
+    models: filtered.slice(0, 50),
   };
 }
 

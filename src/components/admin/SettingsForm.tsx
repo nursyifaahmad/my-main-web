@@ -8,6 +8,7 @@ import {
   KeyRound,
   Loader2,
   PlugZap,
+  RefreshCw,
   Save,
   Sparkles,
   Trash2,
@@ -40,6 +41,10 @@ export function SettingsForm({
   const [showAiKey, setShowAiKey] = useState(false);
   const [savingAi, setSavingAi] = useState(false);
   const [testingAi, setTestingAi] = useState(false);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [fetchedModels, setFetchedModels] = useState<
+    Array<{ id: string; label: string }>
+  >([]);
   const [aiMessage, setAiMessage] = useState<{
     type: "success" | "error";
     text: string;
@@ -63,12 +68,75 @@ export function SettingsForm({
 
   const handleProviderChange = (nextProvider: AiProvider) => {
     const preset = AI_PROVIDER_PRESETS[nextProvider];
+    setFetchedModels([]);
     setAiSettings((prev) => ({
       ...prev,
       provider: nextProvider,
       model: preset.defaultModel,
       base_url: "",
     }));
+  };
+
+  const handleLoadAvailableModels = async () => {
+    setAiMessage(null);
+    setLoadingModels(true);
+
+    try {
+      const res = await fetch("/api/admin/ai-settings/models", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider: aiSettings.provider,
+          model: aiSettings.model.trim() || activePreset.defaultModel,
+          api_key: aiApiKeyInput.trim(),
+          clear_api_key: false,
+          base_url: aiSettings.base_url.trim(),
+          auto_screenshot: aiSettings.auto_screenshot,
+        }),
+      });
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        providerLabel?: string;
+        models?: Array<{ id: string; label: string }>;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok || !data.models) {
+        setAiMessage({
+          type: "error",
+          text: data.error || "Gagal memuat daftar model aktif.",
+        });
+        return;
+      }
+
+      setFetchedModels(data.models);
+      if (data.models.length === 0) {
+        setAiMessage({
+          type: "error",
+          text: `Tidak ada model teks aktif yang dikembalikan oleh ${data.providerLabel}.`,
+        });
+        return;
+      }
+
+      // Jika model saat ini tidak ada dalam daftar aktif, otomatis pilih model rekomendasi teratas
+      const currentExists = data.models.some((m) => m.id === aiSettings.model);
+      if (!currentExists) {
+        setAiSettings((prev) => ({ ...prev, model: data.models![0].id }));
+      }
+
+      setAiMessage({
+        type: "success",
+        text: `Berhasil memuat ${data.models.length} model aktif dari ${data.providerLabel}. Klik salah satu model di bawah untuk memilih.`,
+      });
+    } catch {
+      setAiMessage({
+        type: "error",
+        text: "Gagal terhubung ke server saat memuat daftar model.",
+      });
+    } finally {
+      setLoadingModels(false);
+    }
   };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
@@ -521,12 +589,25 @@ export function SettingsForm({
           </div>
 
           <div>
-            <label
-              htmlFor="ai-model"
-              className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
-            >
-              Model AI
-            </label>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label
+                htmlFor="ai-model"
+                className="text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Model AI
+              </label>
+              <button
+                type="button"
+                disabled={loadingModels || savingAi || testingAi}
+                onClick={handleLoadAvailableModels}
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-emerald-600 transition-colors hover:bg-emerald-50 disabled:opacity-60 dark:text-emerald-400 dark:hover:bg-emerald-950/50"
+              >
+                <RefreshCw
+                  className={`h-3 w-3 ${loadingModels ? "animate-spin" : ""}`}
+                />
+                {loadingModels ? "Memuat..." : "Muat Model Aktif"}
+              </button>
+            </div>
             <input
               id="ai-model"
               type="text"
@@ -538,24 +619,51 @@ export function SettingsForm({
               placeholder={activePreset.defaultModel}
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 font-mono text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-950/70 dark:text-white dark:focus:bg-slate-900"
             />
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {activePreset.suggestedModels.map((modelName) => (
-                <button
-                  key={modelName}
-                  type="button"
-                  onClick={() =>
-                    setAiSettings((prev) => ({ ...prev, model: modelName }))
-                  }
-                  className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-medium transition-colors ${
-                    aiSettings.model === modelName
-                      ? "bg-emerald-600 text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 dark:bg-slate-800 dark:text-slate-300"
-                  }`}
-                >
-                  {modelName}
-                </button>
-              ))}
-            </div>
+            {fetchedModels.length > 0 ? (
+              <div className="mt-2 max-h-32 overflow-y-auto rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-2 dark:border-emerald-500/25 dark:bg-emerald-950/20">
+                <p className="mb-1.5 text-[10px] font-semibold tracking-wide text-emerald-700 uppercase dark:text-emerald-300">
+                  Model Aktif Tersedia ({fetchedModels.length}):
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {fetchedModels.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      title={m.label}
+                      onClick={() =>
+                        setAiSettings((prev) => ({ ...prev, model: m.id }))
+                      }
+                      className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-medium transition-colors ${
+                        aiSettings.model === m.id
+                          ? "bg-emerald-600 text-white"
+                          : "bg-white text-slate-700 hover:bg-emerald-100 hover:text-emerald-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-emerald-500/20"
+                      }`}
+                    >
+                      {m.id}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {activePreset.suggestedModels.map((modelName) => (
+                  <button
+                    key={modelName}
+                    type="button"
+                    onClick={() =>
+                      setAiSettings((prev) => ({ ...prev, model: modelName }))
+                    }
+                    className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-medium transition-colors ${
+                      aiSettings.model === modelName
+                        ? "bg-emerald-600 text-white"
+                        : "bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 dark:bg-slate-800 dark:text-slate-300"
+                    }`}
+                  >
+                    {modelName}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="sm:col-span-2">

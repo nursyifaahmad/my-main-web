@@ -220,7 +220,11 @@ async function main() {
     body: JSON.stringify({ url: "https://example.com" }),
   });
   assert.equal(unauthAnalyzeRes.status, 401, "POST /api/admin/projects/analyze tanpa sesi harus 401");
-  console.log("  [OK] Proteksi endpoint /api/admin/ai-settings & analyze tanpa sesi -> 401");
+  const unauthModelsRes = await fetch(`${BASE_URL}/api/admin/ai-settings/models`, {
+    method: "POST",
+  });
+  assert.equal(unauthModelsRes.status, 401, "POST /api/admin/ai-settings/models tanpa sesi harus 401");
+  console.log("  [OK] Proteksi endpoint /api/admin/ai-settings, models & analyze tanpa sesi -> 401");
 
   // 15. SSRF Guard menolak alamat lokal, metadata cloud, dan IP Tailscale/privat
   for (const blockedUrl of [
