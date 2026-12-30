@@ -514,7 +514,8 @@ export async function fetchWebsiteSnapshot(
 
 async function downloadImageAndSave(
   imageUrl: string,
-  minBytes = 1024
+  minBytes = 1024,
+  prefix = "ai"
 ): Promise<string | null> {
   try {
     const { response } = await safeFetch(imageUrl, {
@@ -540,7 +541,7 @@ async function downloadImageAndSave(
     const uploadsDir = getUploadsDir();
     fs.mkdirSync(uploadsDir, { recursive: true });
 
-    const filename = `ai-${Date.now()}-${randomBytes(4).toString("hex")}.${validated.ext}`;
+    const filename = `${prefix}-${Date.now()}-${randomBytes(4).toString("hex")}.${validated.ext}`;
     const targetPath = path.join(uploadsDir, filename);
     fs.writeFileSync(targetPath, buffer);
 
@@ -550,11 +551,21 @@ async function downloadImageAndSave(
   }
 }
 
-async function captureViaMicrolink(pageUrl: string): Promise<string | null> {
+type ScreenshotDevice = "desktop" | "mobile";
+
+async function captureViaMicrolink(
+  pageUrl: string,
+  device: ScreenshotDevice
+): Promise<string | null> {
   try {
+    const isMobile = device === "mobile";
+    const width = isMobile ? 390 : 1280;
+    const height = isMobile ? 844 : 800;
     const endpoint = `https://api.microlink.io/?url=${encodeURIComponent(
       pageUrl
-    )}&screenshot=true&meta=false&viewport.width=1280&viewport.height=800&viewport.deviceScaleFactor=1&viewport.isMobile=false`;
+    )}&screenshot=true&meta=false&viewport.width=${width}&viewport.height=${height}&viewport.deviceScaleFactor=1&viewport.isMobile=${
+      isMobile ? "true" : "false"
+    }`;
 
     const res = await fetch(endpoint, {
       signal: AbortSignal.timeout(22000),
@@ -574,15 +585,22 @@ async function captureViaMicrolink(pageUrl: string): Promise<string | null> {
       return null;
     }
 
-    return downloadImageAndSave(shotUrl, 4096);
+    return downloadImageAndSave(shotUrl, 4096, `ai-${device}`);
   } catch {
     return null;
   }
 }
 
-async function captureViaThumIo(pageUrl: string): Promise<string | null> {
+async function captureViaThumIo(
+  pageUrl: string,
+  device: ScreenshotDevice
+): Promise<string | null> {
   try {
-    const endpoint = `https://image.thum.io/get/width/1280/crop/800/noanimate/${pageUrl}`;
+    const endpoint =
+      device === "mobile"
+        ? `https://image.thum.io/get/viewportWidth/390/width/390/crop/844/noanimate/${pageUrl}`
+        : `https://image.thum.io/get/width/1280/crop/800/noanimate/${pageUrl}`;
+
     const res = await fetch(endpoint, {
       signal: AbortSignal.timeout(20000),
       headers: {
@@ -594,13 +612,13 @@ async function captureViaThumIo(pageUrl: string): Promise<string | null> {
 
     const buffer = await readResponseBufferWithLimit(res, MAX_IMAGE_BYTES);
     const validated = validateImageMagicBytes(buffer);
-    if (!validated || validated.ext === "gif" || buffer.length < 8192) {
+    if (!validated || validated.ext === "gif" || buffer.length < 6144) {
       return null;
     }
 
     const uploadsDir = getUploadsDir();
     fs.mkdirSync(uploadsDir, { recursive: true });
-    const filename = `ai-${Date.now()}-${randomBytes(4).toString("hex")}.${validated.ext}`;
+    const filename = `ai-${device}-${Date.now()}-${randomBytes(4).toString("hex")}.${validated.ext}`;
     fs.writeFileSync(path.join(uploadsDir, filename), buffer);
     return `/api/uploads/${filename}`;
   } catch {
@@ -629,7 +647,7 @@ async function captureViaMshots(pageUrl: string): Promise<string | null> {
       if (validated && validated.ext !== "gif" && buffer.length >= 12000) {
         const uploadsDir = getUploadsDir();
         fs.mkdirSync(uploadsDir, { recursive: true });
-        const filename = `ai-${Date.now()}-${randomBytes(4).toString("hex")}.${validated.ext}`;
+        const filename = `ai-desktop-${Date.now()}-${randomBytes(4).toString("hex")}.${validated.ext}`;
         fs.writeFileSync(path.join(uploadsDir, filename), buffer);
         return `/api/uploads/${filename}`;
       }
@@ -644,36 +662,68 @@ async function captureViaMshots(pageUrl: string): Promise<string | null> {
   return null;
 }
 
-export async function captureThumbnailLocally(
-  ogImageUrl: string,
+async function captureDesktopThumbnail(
   pageUrl: string,
+  ogImageUrl: string,
   allowScreenshot: boolean
-): Promise<{ thumbnail_url: string; source: "og_image" | "screenshot" | "none" }> {
-  // 1. Prioritas utama: og:image / twitter:image dari halaman website
-  if (ogImageUrl) {
-    const savedOg = await downloadImageAndSave(ogImageUrl, 1024);
-    if (savedOg) {
-      return { thumbnail_url: savedOg, source: "og_image" };
-    }
-  }
-
-  // 2. Fallback: screenshot otomatis lewat API ringan (hemat RAM Mini PC)
+): Promise<{ url: string; source: "screenshot" | "og_image" | "none" }> {
+  // Prioritaskan screenshot asli versi website Desktop (1280x800) agar tampil autentik di frame browser
   if (allowScreenshot) {
-    const fromMicrolink = await captureViaMicrolink(pageUrl);
-    if (fromMicrolink) {
-      return { thumbnail_url: fromMicrolink, source: "screenshot" };
-    }
+    const fromMicrolink = await captureViaMicrolink(pageUrl, "desktop");
+    if (fromMicrolink) return { url: fromMicrolink, source: "screenshot" };
 
-    const fromThumIo = await captureViaThumIo(pageUrl);
-    if (fromThumIo) {
-      return { thumbnail_url: fromThumIo, source: "screenshot" };
-    }
+    const fromThumIo = await captureViaThumIo(pageUrl, "desktop");
+    if (fromThumIo) return { url: fromThumIo, source: "screenshot" };
 
     const fromMshots = await captureViaMshots(pageUrl);
-    if (fromMshots) {
-      return { thumbnail_url: fromMshots, source: "screenshot" };
-    }
+    if (fromMshots) return { url: fromMshots, source: "screenshot" };
   }
 
-  return { thumbnail_url: "", source: "none" };
+  // Fallback ke og:image jika screenshot tidak tersedia atau dimatikan
+  if (ogImageUrl) {
+    const savedOg = await downloadImageAndSave(ogImageUrl, 1024, "ai-desktop");
+    if (savedOg) return { url: savedOg, source: "og_image" };
+  }
+
+  return { url: "", source: "none" };
+}
+
+async function captureMobileThumbnail(
+  pageUrl: string,
+  allowScreenshot: boolean
+): Promise<{ url: string; source: "screenshot" | "none" }> {
+  if (!allowScreenshot) {
+    return { url: "", source: "none" };
+  }
+
+  const fromMicrolink = await captureViaMicrolink(pageUrl, "mobile");
+  if (fromMicrolink) return { url: fromMicrolink, source: "screenshot" };
+
+  const fromThumIo = await captureViaThumIo(pageUrl, "mobile");
+  if (fromThumIo) return { url: fromThumIo, source: "screenshot" };
+
+  return { url: "", source: "none" };
+}
+
+export async function captureDualThumbnailsLocally(
+  pageUrl: string,
+  ogImageUrl: string,
+  allowScreenshot: boolean
+): Promise<{
+  thumbnail_url: string;
+  thumbnail_source: "og_image" | "screenshot" | "none";
+  mobile_thumbnail_url: string;
+  mobile_thumbnail_source: "screenshot" | "none";
+}> {
+  const [desktop, mobile] = await Promise.all([
+    captureDesktopThumbnail(pageUrl, ogImageUrl, allowScreenshot),
+    captureMobileThumbnail(pageUrl, allowScreenshot),
+  ]);
+
+  return {
+    thumbnail_url: desktop.url,
+    thumbnail_source: desktop.source,
+    mobile_thumbnail_url: mobile.url,
+    mobile_thumbnail_source: mobile.source,
+  };
 }

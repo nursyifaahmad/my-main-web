@@ -98,6 +98,7 @@ export const projectInputSchema = z.object({
     .max(3000, "Ringkasan maksimal 3000 karakter"),
   url: safeExternalUrl,
   thumbnail_url: safeThumbnailUrl,
+  mobile_thumbnail_url: safeThumbnailUrl,
   category: z
     .string()
     .trim()

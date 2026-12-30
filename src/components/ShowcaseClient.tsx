@@ -3,7 +3,6 @@
 import {
   ArrowUpRight,
   Github,
-  Globe,
   Instagram,
   Layers,
   Linkedin,
@@ -20,6 +19,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { Project, ProjectStatus, SiteSettings } from "@/lib/types";
 import { BrandLogo } from "./BrandLogo";
+import { DeviceShowcasePreview } from "./DeviceShowcasePreview";
 import { ProjectModal } from "./ProjectModal";
 import { StatusBadge } from "./StatusBadge";
 import { ThemeToggle } from "./ThemeToggle";
@@ -48,7 +48,6 @@ export function ShowcaseClient({
   const [selectedCategory, setSelectedCategory] = useState("Semua");
   const [selectedStatus, setSelectedStatus] = useState<StatusFilter>("all");
   const [activeProjectId, setActiveProjectId] = useState<number | null>(null);
-  const [failedImages, setFailedImages] = useState<Record<number, boolean>>({});
 
   const activeProject = useMemo(
     () => projects.find((p) => p.id === activeProjectId) ?? null,
@@ -406,63 +405,46 @@ export function ShowcaseClient({
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {filteredProjects.map((project) => {
-              const showFallback =
-                !project.thumbnail_url || Boolean(failedImages[project.id]);
-              return (
-                <article
-                  key={project.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => handleOpenProject(project)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      handleOpenProject(project);
-                    }
-                  }}
-                  aria-label={`Lihat ringkasan ${project.title}`}
-                  className="group relative flex cursor-pointer flex-col overflow-hidden rounded-3xl border border-slate-200/85 bg-white shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-emerald-400/70 hover:shadow-xl hover:shadow-emerald-900/5 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 dark:border-slate-800 dark:bg-slate-900/85 dark:hover:border-emerald-500/50 dark:hover:shadow-emerald-950/40"
-                >
-                  {/* Thumbnail 16:10 */}
-                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-900">
-                    {!showFallback ? (
-                      <img
-                        src={project.thumbnail_url}
-                        alt={project.title}
-                        loading="lazy"
-                        onError={() =>
-                          setFailedImages((prev) => ({
-                            ...prev,
-                            [project.id]: true,
-                          }))
-                        }
-                        className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-emerald-700 via-teal-700 to-slate-900 p-4 text-white">
-                        <Globe className="mb-1.5 h-9 w-9 opacity-80" />
-                        <span className="font-mono text-xs opacity-80">
-                          {formatHost(project.url)}
-                        </span>
-                      </div>
-                    )}
+            {filteredProjects.map((project) => (
+              <article
+                key={project.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => handleOpenProject(project)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleOpenProject(project);
+                  }
+                }}
+                aria-label={`Lihat ringkasan ${project.title}`}
+                className="group relative flex cursor-pointer flex-col overflow-hidden rounded-3xl border border-slate-200/85 bg-white shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-emerald-400/70 hover:shadow-xl hover:shadow-emerald-900/5 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 dark:border-slate-800 dark:bg-slate-900/85 dark:hover:border-emerald-500/50 dark:hover:shadow-emerald-950/40"
+              >
+                {/* Unified Themed Device Mockup Stage (Desktop + Smartphone) */}
+                <div className="relative aspect-[16/10] w-full overflow-hidden">
+                  <DeviceShowcasePreview
+                    desktopImage={project.thumbnail_url}
+                    mobileImage={project.mobile_thumbnail_url}
+                    title={project.title}
+                    url={project.url}
+                    mode="combined"
+                    variant="card"
+                    interactiveHover
+                  />
 
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-slate-950/15" />
-
-                    {/* Status & Featured overlays */}
-                    <div className="absolute top-3 right-3 left-3 flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-white/92 shadow-xs dark:bg-slate-900/88">
-                        <StatusBadge status={project.status} />
+                  {/* Status & Featured overlays */}
+                  <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex items-center justify-between gap-2">
+                    <span className="rounded-full bg-white/92 shadow-xs dark:bg-slate-900/88">
+                      <StatusBadge status={project.status} />
+                    </span>
+                    {project.featured && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/92 px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-xs backdrop-blur-md">
+                        <Sparkles className="h-3 w-3" />
+                        Unggulan
                       </span>
-                      {project.featured && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/92 px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-xs backdrop-blur-md">
-                          <Sparkles className="h-3 w-3" />
-                          Unggulan
-                        </span>
-                      )}
-                    </div>
+                    )}
                   </div>
+                </div>
 
                   {/* Card Body */}
                   <div className="flex flex-1 flex-col p-5">
@@ -515,8 +497,7 @@ export function ShowcaseClient({
                     </div>
                   </div>
                 </article>
-              );
-            })}
+            ))}
           </div>
         )}
       </main>

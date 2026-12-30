@@ -37,6 +37,7 @@ function initializeSchema(db: DatabaseSync): void {
       summary TEXT NOT NULL,
       url TEXT NOT NULL,
       thumbnail_url TEXT NOT NULL DEFAULT '',
+      mobile_thumbnail_url TEXT NOT NULL DEFAULT '',
       category TEXT NOT NULL DEFAULT 'Web App',
       status TEXT NOT NULL DEFAULT 'live',
       tech_stack TEXT NOT NULL DEFAULT '[]',
@@ -71,6 +72,16 @@ function initializeSchema(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_click_logs_created_at
       ON click_logs (created_at);
   `);
+
+  // Migrasi otomatis aman (idempoten) untuk database lama yang belum memiliki mobile_thumbnail_url
+  const projectColumns = db
+    .prepare("PRAGMA table_info(projects)")
+    .all() as unknown as Array<{ name: string }>;
+  if (!projectColumns.some((col) => String(col.name) === "mobile_thumbnail_url")) {
+    db.exec(
+      "ALTER TABLE projects ADD COLUMN mobile_thumbnail_url TEXT NOT NULL DEFAULT ''"
+    );
+  }
 }
 
 export function getDb(): DatabaseSync {

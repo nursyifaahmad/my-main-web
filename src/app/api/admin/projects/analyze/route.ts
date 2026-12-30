@@ -4,7 +4,7 @@ import { getAiConfigResolved } from "@/lib/ai-settings";
 import { getAdminSession } from "@/lib/auth";
 import { getDistinctCategories, getNextSortOrder } from "@/lib/queries";
 import {
-  captureThumbnailLocally,
+  captureDualThumbnailsLocally,
   fetchWebsiteSnapshot,
   SsrfBlockedError,
 } from "@/lib/site-analyzer";
@@ -37,20 +37,28 @@ export async function POST(request: Request) {
     const existingCategories = getDistinctCategories();
     const nextSortOrder = getNextSortOrder();
 
-    // Jalankan pengambilan thumbnail & analisis AI secara paralel agar respons cepat
-    const [thumbnail, analyzed] = await Promise.all([
-      captureThumbnailLocally(
-        snapshot.ogImage,
+    // Jalankan screenshot Desktop+Smartphone & analisis AI secara paralel
+    const [thumbnails, analyzed] = await Promise.all([
+      captureDualThumbnailsLocally(
         snapshot.finalUrl,
+        snapshot.ogImage,
         aiConfig.autoScreenshot
       ),
       analyzeWebsiteWithAi(snapshot, aiConfig, existingCategories),
     ]);
 
     const warnings = [...analyzed.warnings];
-    if (thumbnail.source === "none") {
+    if (thumbnails.thumbnail_source === "none") {
       warnings.push(
-        "Thumbnail tidak dapat diambil otomatis; Anda dapat mengunggah gambar secara manual."
+        "Thumbnail Desktop tidak dapat diambil otomatis; Anda dapat mengunggah gambar secara manual."
+      );
+    }
+    if (
+      aiConfig.autoScreenshot &&
+      thumbnails.mobile_thumbnail_source === "none"
+    ) {
+      warnings.push(
+        "Screenshot versi Smartphone tidak tersedia (frame HP akan memakai tampilan Desktop)."
       );
     }
 
@@ -59,7 +67,8 @@ export async function POST(request: Request) {
       url: snapshot.finalUrl,
       tagline: analyzed.tagline,
       summary: analyzed.summary,
-      thumbnail_url: thumbnail.thumbnail_url,
+      thumbnail_url: thumbnails.thumbnail_url,
+      mobile_thumbnail_url: thumbnails.mobile_thumbnail_url,
       category: analyzed.category,
       status: analyzed.status,
       sort_order: nextSortOrder,
@@ -70,7 +79,8 @@ export async function POST(request: Request) {
         used_ai: analyzed.usedAi,
         provider_label: analyzed.providerLabel,
         model: analyzed.model,
-        thumbnail_source: thumbnail.source,
+        thumbnail_source: thumbnails.thumbnail_source,
+        mobile_thumbnail_source: thumbnails.mobile_thumbnail_source,
         http_status: snapshot.httpStatus,
         warnings,
       },

@@ -8,6 +8,7 @@ export interface Project {
   summary: string;
   url: string;
   thumbnail_url: string;
+  mobile_thumbnail_url: string;
   category: string;
   status: ProjectStatus;
   tech_stack: string[];
@@ -97,6 +98,7 @@ export interface WebsiteAnalysisResult {
   tagline: string;
   summary: string;
   thumbnail_url: string;
+  mobile_thumbnail_url: string;
   category: string;
   status: ProjectStatus;
   sort_order: number;
@@ -108,6 +110,7 @@ export interface WebsiteAnalysisResult {
     provider_label: string;
     model: string;
     thumbnail_source: "og_image" | "screenshot" | "none";
+    mobile_thumbnail_source: "screenshot" | "none";
     http_status: number | null;
     warnings: string[];
   };

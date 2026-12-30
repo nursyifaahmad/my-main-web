@@ -1,48 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
-  <defs>
-    <linearGradient id="bg-l" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0F172A"/>
-      <stop offset="50%" stop-color="#0E7490"/>
-      <stop offset="100%" stop-color="#065F46"/>
-    </linearGradient>
-  </defs>
-  <rect width="800" height="500" fill="url(#bg-l)"/>
-  <circle cx="150" cy="90" r="150" fill="#22D3EE" fill-opacity="0.14"/>
-  <circle cx="680" cy="430" r="170" fill="#10B981" fill-opacity="0.16"/>
-  <rect x="64" y="48" width="672" height="404" rx="18" fill="#0F172A" fill-opacity="0.9" stroke="#22D3EE" stroke-opacity="0.25" stroke-width="1.5"/>
-  <!-- Top Bar -->
-  <rect x="64" y="48" width="672" height="44" rx="18" fill="#1E293B"/>
-  <rect x="64" y="74" width="672" height="18" fill="#1E293B"/>
-  <circle cx="90" cy="70" r="5" fill="#F87171"/>
-  <circle cx="108" cy="70" r="5" fill="#FBBF24"/>
-  <circle cx="126" cy="70" r="5" fill="#34D399"/>
-  <rect x="626" y="60" width="90" height="20" rx="10" fill="#06B6D4" fill-opacity="0.25"/>
-  <!-- Video Player Area -->
-  <rect x="88" y="112" width="400" height="218" rx="14" fill="#1E293B" stroke="#334155"/>
-  <rect x="104" y="128" width="368" height="162" rx="10" fill="#0B1120"/>
-  <circle cx="288" cy="209" r="30" fill="#14B8A6" fill-opacity="0.9"/>
-  <polygon points="280,196 304,209 280,222" fill="#FFFFFF"/>
-  <rect x="104" y="304" width="368" height="8" rx="4" fill="#334155"/>
-  <rect x="104" y="304" width="236" height="8" rx="4" fill="#2DD4BF"/>
-  <!-- Module List -->
-  <rect x="506" y="112" width="206" height="318" rx="14" fill="#1E293B" stroke="#334155"/>
-  <rect x="524" y="130" width="110" height="10" rx="5" fill="#E2E8F0"/>
-  <rect x="524" y="156" width="170" height="44" rx="10" fill="#0F766E" fill-opacity="0.4" stroke="#2DD4BF" stroke-opacity="0.5"/>
-  <rect x="538" y="168" width="110" height="7" rx="3.5" fill="#F8FAFC"/>
-  <rect x="538" y="182" width="74" height="6" rx="3" fill="#5EEAD4"/>
-  <rect x="524" y="212" width="170" height="44" rx="10" fill="#0F172A"/>
-  <rect x="538" y="224" width="124" height="7" rx="3.5" fill="#CBD5E1"/>
-  <rect x="538" y="238" width="64" height="6" rx="3" fill="#64748B"/>
-  <rect x="524" y="268" width="170" height="44" rx="10" fill="#0F172A"/>
-  <rect x="538" y="280" width="98" height="7" rx="3.5" fill="#CBD5E1"/>
-  <rect x="538" y="294" width="80" height="6" rx="3" fill="#64748B"/>
-  <rect x="524" y="324" width="170" height="44" rx="10" fill="#0F172A"/>
-  <rect x="538" y="336" width="116" height="7" rx="3.5" fill="#CBD5E1"/>
-  <rect x="538" y="350" width="70" height="6" rx="3" fill="#64748B"/>
+  <rect width="800" height="500" fill="#0F172A"/>
+  <!-- Top App Nav -->
+  <rect x="24" y="20" width="752" height="52" rx="14" fill="#1E293B"/>
+  <rect x="44" y="34" width="24" height="24" rx="7" fill="#14B8A6"/>
+  <rect x="80" y="41" width="132" height="10" rx="5" fill="#F8FAFC"/>
+  <rect x="650" y="33" width="106" height="26" rx="13" fill="#06B6D4" fill-opacity="0.24"/>
+  <!-- Video Player -->
+  <rect x="24" y="92" width="484" height="270" rx="16" fill="#1E293B" stroke="#334155"/>
+  <rect x="42" y="110" width="448" height="206" rx="12" fill="#0B1120"/>
+  <circle cx="266" cy="213" r="36" fill="#14B8A6"/>
+  <polygon points="256,197 286,213 256,229" fill="#FFFFFF"/>
+  <rect x="42" y="332" width="448" height="10" rx="5" fill="#334155"/>
+  <rect x="42" y="332" width="290" height="10" rx="5" fill="#2DD4BF"/>
   <!-- Progress Card -->
-  <rect x="88" y="346" width="400" height="84" rx="14" fill="#1E293B" stroke="#334155"/>
-  <rect x="108" y="366" width="180" height="10" rx="5" fill="#E2E8F0"/>
-  <rect x="108" y="388" width="356" height="10" rx="5" fill="#0F172A"/>
-  <rect x="108" y="388" width="268" height="10" rx="5" fill="#10B981"/>
-  <rect x="108" y="408" width="110" height="7" rx="3.5" fill="#94A3B8"/>
+  <rect x="24" y="380" width="484" height="96" rx="16" fill="#1E293B" stroke="#334155"/>
+  <rect x="46" y="402" width="210" height="12" rx="6" fill="#E2E8F0"/>
+  <rect x="46" y="428" width="438" height="12" rx="6" fill="#0F172A"/>
+  <rect x="46" y="428" width="330" height="12" rx="6" fill="#10B981"/>
+  <rect x="46" y="452" width="132" height="8" rx="4" fill="#94A3B8"/>
+  <!-- Module List -->
+  <rect x="528" y="92" width="248" height="384" rx="16" fill="#1E293B" stroke="#334155"/>
+  <rect x="550" y="116" width="130" height="12" rx="6" fill="#E2E8F0"/>
+  <rect x="550" y="148" width="204" height="58" rx="12" fill="#0F766E" fill-opacity="0.4" stroke="#2DD4BF" stroke-opacity="0.55"/>
+  <rect x="568" y="164" width="132" height="9" rx="4.5" fill="#F8FAFC"/>
+  <rect x="568" y="182" width="88" height="7" rx="3.5" fill="#5EEAD4"/>
+
+  <rect x="550" y="220" width="204" height="58" rx="12" fill="#0F172A"/>
+  <rect x="568" y="236" width="148" height="9" rx="4.5" fill="#CBD5E1"/>
+  <rect x="568" y="254" width="76" height="7" rx="3.5" fill="#64748B"/>
+
+  <rect x="550" y="292" width="204" height="58" rx="12" fill="#0F172A"/>
+  <rect x="568" y="308" width="118" height="9" rx="4.5" fill="#CBD5E1"/>
+  <rect x="568" y="326" width="96" height="7" rx="3.5" fill="#64748B"/>
+
+  <rect x="550" y="364" width="204" height="58" rx="12" fill="#0F172A"/>
+  <rect x="568" y="380" width="140" height="9" rx="4.5" fill="#CBD5E1"/>
+  <rect x="568" y="398" width="84" height="7" rx="3.5" fill="#64748B"/>
 </svg>

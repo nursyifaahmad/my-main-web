@@ -2,11 +2,14 @@
 
 import {
   AlertTriangle,
+  Camera,
   CheckCircle2,
   ImagePlus,
   Link2,
   Loader2,
+  Monitor,
   Plus,
+  Smartphone,
   Sparkles,
   Trash2,
   Upload,
@@ -14,6 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { DeviceShowcasePreview } from "@/components/DeviceShowcasePreview";
 import type {
   Project,
   ProjectStatus,
@@ -49,8 +53,14 @@ export function ProjectFormModal({
   const [summary, setSummary] = useState("");
   const [category, setCategory] = useState("Web App");
   const [status, setStatus] = useState<ProjectStatus>("live");
+
   const [thumbnailMode, setThumbnailMode] = useState<"upload" | "url">("upload");
   const [thumbnailUrl, setThumbnailUrl] = useState("");
+  const [mobileThumbnailMode, setMobileThumbnailMode] = useState<
+    "upload" | "url"
+  >("upload");
+  const [mobileThumbnailUrl, setMobileThumbnailUrl] = useState("");
+
   const [techStack, setTechStack] = useState<string[]>([]);
   const [techInput, setTechInput] = useState("");
   const [sortOrder, setSortOrder] = useState(0);
@@ -58,25 +68,32 @@ export function ProjectFormModal({
   const [isPublished, setIsPublished] = useState(true);
 
   const [analyzing, setAnalyzing] = useState(false);
+  const [capturingShots, setCapturingShots] = useState(false);
   const [aiFeedback, setAiFeedback] = useState<{
     usedAi: boolean;
     providerLabel: string;
     model: string;
     thumbnailSource: "og_image" | "screenshot" | "none";
+    mobileThumbnailSource: "screenshot" | "none";
     warnings: string[];
   } | null>(null);
+  const [shotNote, setShotNote] = useState<string | null>(null);
 
-  const [uploading, setUploading] = useState(false);
+  const [uploadingDesktop, setUploadingDesktop] = useState(false);
+  const [uploadingMobile, setUploadingMobile] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const desktopFileInputRef = useRef<HTMLInputElement | null>(null);
+  const mobileFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
     setTechInput("");
     setAnalyzing(false);
+    setCapturingShots(false);
     setAiFeedback(null);
+    setShotNote(null);
 
     if (editingProject) {
       setTitle(editingProject.title);
@@ -88,6 +105,12 @@ export function ProjectFormModal({
       setThumbnailUrl(editingProject.thumbnail_url);
       setThumbnailMode(
         editingProject.thumbnail_url.startsWith("http") ? "url" : "upload"
+      );
+      setMobileThumbnailUrl(editingProject.mobile_thumbnail_url || "");
+      setMobileThumbnailMode(
+        (editingProject.mobile_thumbnail_url || "").startsWith("http")
+          ? "url"
+          : "upload"
       );
       setTechStack(editingProject.tech_stack);
       setSortOrder(editingProject.sort_order);
@@ -102,6 +125,8 @@ export function ProjectFormModal({
       setStatus("live");
       setThumbnailUrl("");
       setThumbnailMode("upload");
+      setMobileThumbnailUrl("");
+      setMobileThumbnailMode("upload");
       setTechStack([]);
       setSortOrder(0);
       setFeatured(false);
@@ -114,12 +139,15 @@ export function ProjectFormModal({
   const handleAnalyzeWithAi = async () => {
     const trimmedUrl = url.trim();
     if (!trimmedUrl || trimmedUrl === "https://" || trimmedUrl === "http://") {
-      setError("Masukkan atau tempel URL website terlebih dahulu sebelum analisis AI.");
+      setError(
+        "Masukkan atau tempel URL website terlebih dahulu sebelum analisis AI."
+      );
       return;
     }
 
     setError(null);
     setAiFeedback(null);
+    setShotNote(null);
     setAnalyzing(true);
 
     try {
@@ -136,7 +164,8 @@ export function ProjectFormModal({
 
       if (!res.ok || !data.result) {
         setError(
-          data.error || "Gagal menganalisis website. Pastikan URL valid dan dapat diakses."
+          data.error ||
+            "Gagal menganalisis website. Pastikan URL valid dan dapat diakses."
         );
         return;
       }
@@ -158,6 +187,13 @@ export function ProjectFormModal({
         );
       }
 
+      if (analyzed.mobile_thumbnail_url) {
+        setMobileThumbnailUrl(analyzed.mobile_thumbnail_url);
+        setMobileThumbnailMode(
+          analyzed.mobile_thumbnail_url.startsWith("http") ? "url" : "upload"
+        );
+      }
+
       if (!editingProject) {
         setSortOrder(analyzed.sort_order);
         setFeatured(analyzed.featured);
@@ -169,12 +205,69 @@ export function ProjectFormModal({
         providerLabel: analyzed.meta.provider_label,
         model: analyzed.meta.model,
         thumbnailSource: analyzed.meta.thumbnail_source,
+        mobileThumbnailSource: analyzed.meta.mobile_thumbnail_source,
         warnings: analyzed.meta.warnings,
       });
     } catch {
       setError("Gagal terhubung ke server saat menganalisis website.");
     } finally {
       setAnalyzing(false);
+    }
+  };
+
+  const handleCaptureScreenshotsOnly = async () => {
+    const trimmedUrl = url.trim();
+    if (!trimmedUrl || trimmedUrl === "https://" || trimmedUrl === "http://") {
+      setError(
+        "Masukkan URL website terlebih dahulu untuk mengambil screenshot Desktop & Smartphone."
+      );
+      return;
+    }
+
+    setError(null);
+    setShotNote(null);
+    setCapturingShots(true);
+
+    try {
+      const res = await fetch("/api/admin/projects/screenshots", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: trimmedUrl }),
+      });
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        thumbnail_url?: string;
+        mobile_thumbnail_url?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        setError(data.error || "Gagal mengambil screenshot Desktop & HP.");
+        return;
+      }
+
+      const capturedParts: string[] = [];
+      if (data.thumbnail_url) {
+        setThumbnailUrl(data.thumbnail_url);
+        setThumbnailMode("upload");
+        capturedParts.push("Desktop");
+      }
+      if (data.mobile_thumbnail_url) {
+        setMobileThumbnailUrl(data.mobile_thumbnail_url);
+        setMobileThumbnailMode("upload");
+        capturedParts.push("Smartphone");
+      }
+
+      setShotNote(
+        capturedParts.length > 0
+          ? `Screenshot versi ${capturedParts.join(" & ")} berhasil diambil!`
+          : "Screenshot belum berhasil diambil; silakan coba lagi atau unggah manual."
+      );
+    } catch {
+      setError("Gagal terhubung ke server saat mengambil screenshot.");
+    } finally {
+      setCapturingShots(false);
     }
   };
 
@@ -201,10 +294,14 @@ export function ProjectFormModal({
     setTechStack((prev) => prev.filter((t) => t !== tag));
   };
 
-  const handleFileUpload = async (file: File | null | undefined) => {
+  const handleFileUpload = async (
+    file: File | null | undefined,
+    target: "desktop" | "mobile"
+  ) => {
     if (!file) return;
     setError(null);
-    setUploading(true);
+    if (target === "desktop") setUploadingDesktop(true);
+    else setUploadingMobile(true);
 
     try {
       const formData = new FormData();
@@ -221,13 +318,20 @@ export function ProjectFormModal({
         return;
       }
 
-      setThumbnailUrl(data.url);
+      if (target === "desktop") {
+        setThumbnailUrl(data.url);
+      } else {
+        setMobileThumbnailUrl(data.url);
+      }
     } catch {
       setError("Terjadi kesalahan saat mengunggah file gambar");
     } finally {
-      setUploading(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
+      if (target === "desktop") {
+        setUploadingDesktop(false);
+        if (desktopFileInputRef.current) desktopFileInputRef.current.value = "";
+      } else {
+        setUploadingMobile(false);
+        if (mobileFileInputRef.current) mobileFileInputRef.current.value = "";
       }
     }
   };
@@ -236,7 +340,6 @@ export function ProjectFormModal({
     e.preventDefault();
     setError(null);
 
-    // Pastikan jika user mengetik tech tapi belum menekan Enter, ikut dimasukkan
     const finalTech = [...techStack];
     if (techInput.trim()) {
       for (const piece of techInput
@@ -259,6 +362,7 @@ export function ProjectFormModal({
         category: category.trim() || "Web App",
         status,
         thumbnail_url: thumbnailUrl.trim(),
+        mobile_thumbnail_url: mobileThumbnailUrl.trim(),
         tech_stack: finalTech,
         sort_order: Number(sortOrder) || 0,
         featured,
@@ -292,12 +396,21 @@ export function ProjectFormModal({
     }
   };
 
-  const thumbnailSourceLabel =
-    aiFeedback?.thumbnailSource === "og_image"
-      ? "Thumbnail diambil dari og:image website"
-      : aiFeedback?.thumbnailSource === "screenshot"
-        ? "Thumbnail diambil lewat screenshot otomatis"
-        : "Thumbnail belum terisi otomatis";
+  const buildThumbnailSummary = () => {
+    if (!aiFeedback) return "";
+    const parts: string[] = [];
+    if (aiFeedback.thumbnailSource === "screenshot") parts.push("Desktop");
+    else if (aiFeedback.thumbnailSource === "og_image")
+      parts.push("Desktop (og:image)");
+    if (aiFeedback.mobileThumbnailSource === "screenshot")
+      parts.push("Smartphone");
+    return parts.length > 0
+      ? `Screenshot ${parts.join(" & ")} berhasil diambil`
+      : "Thumbnail belum terisi otomatis";
+  };
+
+  const busy =
+    saving || uploadingDesktop || uploadingMobile || analyzing || capturingShots;
 
   return (
     <div
@@ -338,19 +451,17 @@ export function ProjectFormModal({
         >
           {/* AI Auto-Fill Card */}
           <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 via-teal-50/50 to-white p-4 shadow-xs dark:border-emerald-500/30 dark:from-emerald-950/40 dark:via-teal-950/20 dark:to-slate-900">
-            <div className="mb-2.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs">
-                  <Sparkles className="h-3.5 w-3.5" />
-                </span>
-                <div>
-                  <p className="text-xs font-bold text-slate-900 dark:text-white">
-                    Isi Otomatis dengan AI
-                  </p>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                    Tempel link website, lalu klik tombol untuk mengisi seluruh form & thumbnail otomatis.
-                  </p>
-                </div>
+            <div className="mb-2.5 flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs">
+                <Sparkles className="h-3.5 w-3.5" />
+              </span>
+              <div>
+                <p className="text-xs font-bold text-slate-900 dark:text-white">
+                  Isi Otomatis dengan AI
+                </p>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                  Tempel link website, lalu klik tombol untuk mengisi form + screenshot Desktop &amp; Smartphone otomatis.
+                </p>
               </div>
             </div>
 
@@ -363,19 +474,19 @@ export function ProjectFormModal({
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
-                    if (!analyzing) {
+                    if (!analyzing && !capturingShots) {
                       void handleAnalyzeWithAi();
                     }
                   }
                 }}
                 placeholder="Tempel link website, misal: https://app.an.my.id"
-                disabled={analyzing}
+                disabled={analyzing || capturingShots}
                 className="flex-1 rounded-xl border border-emerald-200 bg-white px-3.5 py-2.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-60 dark:border-emerald-500/30 dark:bg-slate-950/80 dark:text-white"
               />
               <button
                 type="button"
                 onClick={handleAnalyzeWithAi}
-                disabled={analyzing || saving}
+                disabled={busy}
                 className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-emerald-600/20 transition-all hover:from-emerald-500 hover:to-teal-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {analyzing ? (
@@ -395,7 +506,7 @@ export function ProjectFormModal({
             {analyzing && (
               <p className="mt-2.5 flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
                 <Loader2 className="h-3 w-3 animate-spin" />
-                Membaca konten halaman, mendeteksi tech stack, mengambil thumbnail & menyusun ringkasan...
+                Membaca konten halaman, mengambil screenshot Desktop &amp; Smartphone, lalu menyusun ringkasan AI...
               </p>
             )}
 
@@ -416,8 +527,8 @@ export function ProjectFormModal({
                   <div className="space-y-1">
                     <p className="font-semibold">
                       {aiFeedback.usedAi
-                        ? `Form diisi otomatis oleh ${aiFeedback.providerLabel} (${aiFeedback.model}) · ${thumbnailSourceLabel}.`
-                        : `Form diisi dari metadata website · ${thumbnailSourceLabel}.`}
+                        ? `Form diisi otomatis oleh ${aiFeedback.providerLabel} (${aiFeedback.model}) · ${buildThumbnailSummary()}.`
+                        : `Form diisi dari metadata website · ${buildThumbnailSummary()}.`}
                     </p>
                     {aiFeedback.warnings.map((warning, idx) => (
                       <p key={idx} className="opacity-90">
@@ -525,110 +636,257 @@ export function ProjectFormModal({
             />
           </div>
 
-          {/* Thumbnail Upload or URL */}
-          <div className="rounded-2xl border border-slate-200/90 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/50">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Gambar Thumbnail Website
-              </span>
-              <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 text-xs dark:border-slate-700 dark:bg-slate-900">
-                <button
-                  type="button"
-                  onClick={() => setThumbnailMode("upload")}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition-colors ${
-                    thumbnailMode === "upload"
-                      ? "bg-emerald-600 text-white"
-                      : "text-slate-600 dark:text-slate-400"
-                  }`}
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  Upload File
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setThumbnailMode("url")}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition-colors ${
-                    thumbnailMode === "url"
-                      ? "bg-emerald-600 text-white"
-                      : "text-slate-600 dark:text-slate-400"
-                  }`}
-                >
-                  <Link2 className="h-3.5 w-3.5" />
-                  URL Gambar
-                </button>
+          {/* Dual Thumbnail Section (Website Desktop + Smartphone Mobile) + Live Preview */}
+          <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/50">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                  Visual Thumbnail (Website &amp; Smartphone)
+                </span>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Keduanya otomatis ditampilkan dalam frame seragam bertema Nursyifa Project.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleCaptureScreenshotsOnly}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 shadow-2xs transition-colors hover:bg-emerald-50 disabled:opacity-60 dark:border-emerald-500/30 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
+              >
+                {capturingShots ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Camera className="h-3.5 w-3.5" />
+                )}
+                {capturingShots
+                  ? "Mengambil..."
+                  : "Ambil Screenshot Desktop & HP"}
+              </button>
+            </div>
+
+            {shotNote && (
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{shotNote}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {/* Slot 1: Desktop Website */}
+              <div className="space-y-2.5 rounded-xl border border-slate-200/90 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <Monitor className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    Versi Website (Desktop)
+                  </span>
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[10px] dark:border-slate-700 dark:bg-slate-950">
+                    <button
+                      type="button"
+                      onClick={() => setThumbnailMode("upload")}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${
+                        thumbnailMode === "upload"
+                          ? "bg-emerald-600 text-white"
+                          : "text-slate-500 dark:text-slate-400"
+                      }`}
+                    >
+                      <Upload className="h-2.5 w-2.5" />
+                      Upload
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setThumbnailMode("url")}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${
+                        thumbnailMode === "url"
+                          ? "bg-emerald-600 text-white"
+                          : "text-slate-500 dark:text-slate-400"
+                      }`}
+                    >
+                      <Link2 className="h-2.5 w-2.5" />
+                      URL
+                    </button>
+                  </div>
+                </div>
+
+                {thumbnailMode === "upload" ? (
+                  <>
+                    <input
+                      ref={desktopFileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      onChange={(e) =>
+                        handleFileUpload(e.target.files?.[0], "desktop")
+                      }
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingDesktop}
+                      onClick={() => desktopFileInputRef.current?.click()}
+                      className="flex w-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-3 py-3 text-center transition-colors hover:border-emerald-400 hover:bg-emerald-50/40 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950/60"
+                    >
+                      {uploadingDesktop ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
+                      ) : (
+                        <ImagePlus className="mb-1 h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                      )}
+                      <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                        {uploadingDesktop
+                          ? "Mengunggah..."
+                          : "Upload Screenshot Desktop"}
+                      </span>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                        Rasio 16:10 · maks. 5 MB
+                      </span>
+                    </button>
+                  </>
+                ) : (
+                  <input
+                    type="text"
+                    value={thumbnailUrl}
+                    onChange={(e) => setThumbnailUrl(e.target.value)}
+                    placeholder="https://contoh.com/desktop.png"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 font-mono text-[11px] text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950/70 dark:text-white dark:focus:bg-slate-900"
+                  />
+                )}
+
+                {thumbnailUrl && (
+                  <div className="flex items-center gap-2 rounded-lg border border-slate-200/80 bg-slate-50/80 p-1.5 dark:border-slate-800 dark:bg-slate-950/60">
+                    <img
+                      src={thumbnailUrl}
+                      alt="Preview Desktop"
+                      className="h-9 w-14 shrink-0 rounded-md bg-slate-900 object-cover object-top"
+                    />
+                    <p className="min-w-0 flex-1 truncate font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                      {thumbnailUrl}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setThumbnailUrl("")}
+                      title="Hapus thumbnail desktop"
+                      className="rounded-md p-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Slot 2: Smartphone Mobile */}
+              <div className="space-y-2.5 rounded-xl border border-slate-200/90 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <Smartphone className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                    Versi Smartphone (HP)
+                  </span>
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[10px] dark:border-slate-700 dark:bg-slate-950">
+                    <button
+                      type="button"
+                      onClick={() => setMobileThumbnailMode("upload")}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${
+                        mobileThumbnailMode === "upload"
+                          ? "bg-emerald-600 text-white"
+                          : "text-slate-500 dark:text-slate-400"
+                      }`}
+                    >
+                      <Upload className="h-2.5 w-2.5" />
+                      Upload
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMobileThumbnailMode("url")}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${
+                        mobileThumbnailMode === "url"
+                          ? "bg-emerald-600 text-white"
+                          : "text-slate-500 dark:text-slate-400"
+                      }`}
+                    >
+                      <Link2 className="h-2.5 w-2.5" />
+                      URL
+                    </button>
+                  </div>
+                </div>
+
+                {mobileThumbnailMode === "upload" ? (
+                  <>
+                    <input
+                      ref={mobileFileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      onChange={(e) =>
+                        handleFileUpload(e.target.files?.[0], "mobile")
+                      }
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingMobile}
+                      onClick={() => mobileFileInputRef.current?.click()}
+                      className="flex w-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-3 py-3 text-center transition-colors hover:border-emerald-400 hover:bg-emerald-50/40 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950/60"
+                    >
+                      {uploadingMobile ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
+                      ) : (
+                        <ImagePlus className="mb-1 h-4 w-4 text-teal-600 dark:text-teal-400" />
+                      )}
+                      <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                        {uploadingMobile
+                          ? "Mengunggah..."
+                          : "Upload Screenshot HP"}
+                      </span>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                        Potret 9:18 (opsional)
+                      </span>
+                    </button>
+                  </>
+                ) : (
+                  <input
+                    type="text"
+                    value={mobileThumbnailUrl}
+                    onChange={(e) => setMobileThumbnailUrl(e.target.value)}
+                    placeholder="https://contoh.com/mobile.png"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 font-mono text-[11px] text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950/70 dark:text-white dark:focus:bg-slate-900"
+                  />
+                )}
+
+                {mobileThumbnailUrl && (
+                  <div className="flex items-center gap-2 rounded-lg border border-slate-200/80 bg-slate-50/80 p-1.5 dark:border-slate-800 dark:bg-slate-950/60">
+                    <img
+                      src={mobileThumbnailUrl}
+                      alt="Preview Smartphone"
+                      className="h-9 w-6 shrink-0 rounded-md bg-slate-900 object-cover object-top"
+                    />
+                    <p className="min-w-0 flex-1 truncate font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                      {mobileThumbnailUrl}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setMobileThumbnailUrl("")}
+                      title="Hapus thumbnail smartphone"
+                      className="rounded-md p-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
-            {thumbnailMode === "upload" ? (
-              <div className="space-y-3">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
-                  onChange={(e) => handleFileUpload(e.target.files?.[0])}
-                  className="hidden"
+            {/* Live Card Mockup Preview */}
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                Pratinjau Tampilan Kartu Etalase (Website + Smartphone)
+              </p>
+              <div className="mx-auto aspect-[16/10] w-full max-w-[340px] overflow-hidden rounded-2xl border border-slate-200/90 shadow-md dark:border-slate-700">
+                <DeviceShowcasePreview
+                  desktopImage={thumbnailUrl}
+                  mobileImage={mobileThumbnailUrl}
+                  title={title || "Preview Website"}
+                  url={url || "https://an.my.id"}
+                  mode="combined"
+                  variant="card"
                 />
-                <button
-                  type="button"
-                  disabled={uploading}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-white px-4 py-5 text-center transition-colors hover:border-emerald-400 hover:bg-emerald-50/40 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-emerald-500/60"
-                >
-                  {uploading ? (
-                    <>
-                      <Loader2 className="mb-1.5 h-6 w-6 animate-spin text-emerald-600" />
-                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                        Mengunggah gambar...
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <ImagePlus className="mb-1.5 h-6 w-6 text-emerald-600 dark:text-emerald-400" />
-                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                        Klik untuk pilih gambar thumbnail
-                      </span>
-                      <span className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                        PNG, JPG, WebP, atau GIF (maks. 5 MB)
-                      </span>
-                    </>
-                  )}
-                </button>
               </div>
-            ) : (
-              <input
-                type="text"
-                value={thumbnailUrl}
-                onChange={(e) => setThumbnailUrl(e.target.value)}
-                placeholder="https://contoh.com/gambar-preview.png"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-              />
-            )}
-
-            {thumbnailUrl && (
-              <div className="mt-3 flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
-                <img
-                  src={thumbnailUrl}
-                  alt="Preview thumbnail"
-                  className="h-14 w-24 shrink-0 rounded-lg bg-slate-900 object-cover"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    Preview Thumbnail Aktif
-                  </p>
-                  <p className="truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                    {thumbnailUrl}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setThumbnailUrl("")}
-                  title="Hapus thumbnail"
-                  className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            )}
+            </div>
           </div>
 
           {/* Category, Status, Sort Order */}
@@ -798,7 +1056,7 @@ export function ProjectFormModal({
           <button
             type="submit"
             form="project-crud-form"
-            disabled={saving || uploading || analyzing}
+            disabled={busy}
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 transition-all hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60"
           >
             {saving ? (

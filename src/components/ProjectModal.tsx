@@ -6,13 +6,20 @@ import {
   Eye,
   ExternalLink,
   Globe,
+  Monitor,
+  MonitorSmartphone,
   MousePointerClick,
+  Smartphone,
   Sparkles,
   Tag,
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Project } from "@/lib/types";
+import {
+  DeviceShowcasePreview,
+  type DevicePreviewMode,
+} from "./DeviceShowcasePreview";
 import { StatusBadge } from "./StatusBadge";
 
 interface ProjectModalProps {
@@ -32,11 +39,11 @@ function formatDisplayUrl(rawUrl: string): string {
 
 export function ProjectModal({ project, onClose, onVisit }: ProjectModalProps) {
   const [copied, setCopied] = useState(false);
-  const [imgError, setImgError] = useState(false);
+  const [previewMode, setPreviewMode] = useState<DevicePreviewMode>("combined");
 
   useEffect(() => {
     setCopied(false);
-    setImgError(false);
+    setPreviewMode("combined");
   }, [project?.id]);
 
   useEffect(() => {
@@ -81,40 +88,31 @@ export function ProjectModal({ project, onClose, onVisit }: ProjectModalProps) {
       onClick={onClose}
     >
       <div
-        className="animate-modal-panel relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/40 dark:border-slate-700 dark:bg-[#0F172A]"
+        className="animate-modal-panel relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/40 dark:border-slate-700 dark:bg-[#0F172A]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Preview Header */}
-        <div className="relative h-48 w-full shrink-0 overflow-hidden bg-slate-900 sm:h-56">
-          {project.thumbnail_url && !imgError ? (
-            <img
-              src={project.thumbnail_url}
-              alt={project.title}
-              onError={() => setImgError(true)}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-emerald-700 via-teal-700 to-slate-900 text-white">
-              <Globe className="mb-2 h-12 w-12 opacity-80" />
-              <span className="text-sm font-medium opacity-80">
-                {formatDisplayUrl(project.url)}
-              </span>
-            </div>
-          )}
-
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent" />
+        {/* Unified Device Mockup Preview Stage */}
+        <div className="relative h-68 w-full shrink-0 overflow-hidden sm:h-76">
+          <DeviceShowcasePreview
+            desktopImage={project.thumbnail_url}
+            mobileImage={project.mobile_thumbnail_url}
+            title={project.title}
+            url={project.url}
+            mode={previewMode}
+            variant="modal"
+          />
 
           {/* Top badges & close */}
-          <div className="absolute top-4 right-4 left-4 flex items-center justify-between gap-2">
+          <div className="absolute top-3.5 right-4 left-4 z-20 flex items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-800 shadow-xs backdrop-blur-md dark:bg-slate-900/85 dark:text-slate-100">
+              <span className="rounded-full bg-white/92 px-2.5 py-1 text-xs font-semibold text-slate-800 shadow-xs backdrop-blur-md dark:bg-slate-900/88 dark:text-slate-100">
                 {project.category}
               </span>
-              <span className="rounded-full bg-white/90 shadow-xs dark:bg-slate-900/85">
+              <span className="rounded-full bg-white/92 shadow-xs dark:bg-slate-900/88">
                 <StatusBadge status={project.status} size="md" />
               </span>
               {project.featured && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/90 px-2.5 py-1 text-xs font-semibold text-white shadow-xs">
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/95 px-2.5 py-1 text-xs font-semibold text-white shadow-xs">
                   <Sparkles className="h-3 w-3" />
                   Unggulan
                 </span>
@@ -130,34 +128,65 @@ export function ProjectModal({ project, onClose, onVisit }: ProjectModalProps) {
             </button>
           </div>
 
-          {/* Bottom title over preview */}
-          <div className="absolute right-5 bottom-4 left-5">
-            <h2
-              id="project-modal-title"
-              className="text-xl font-bold tracking-tight text-white drop-shadow-xs sm:text-2xl"
-            >
-              {project.title}
-            </h2>
-            <p className="mt-1 flex items-center gap-1.5 font-mono text-xs text-emerald-200/95">
-              <Globe className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{formatDisplayUrl(project.url)}</span>
-            </p>
+          {/* Floating View Mode Switcher */}
+          <div className="absolute bottom-2.5 left-1/2 z-20 -translate-x-1/2">
+            <div className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-slate-950/75 p-1 text-[11px] font-semibold text-slate-200 shadow-lg backdrop-blur-md">
+              {(
+                [
+                  { id: "combined", label: "Gabungan", icon: MonitorSmartphone },
+                  { id: "desktop", label: "Website", icon: Monitor },
+                  { id: "mobile", label: "Smartphone", icon: Smartphone },
+                ] as const
+              ).map((tab) => {
+                const Icon = tab.icon;
+                const active = previewMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setPreviewMode(tab.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-all ${
+                      active
+                        ? "bg-emerald-500 text-slate-950 shadow-xs"
+                        : "text-slate-200 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6 sm:py-6">
+        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6 sm:py-5">
+          {/* Title & Hostname */}
+          <div className="mb-4">
+            <h2
+              id="project-modal-title"
+              className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white"
+            >
+              {project.title}
+            </h2>
+            <p className="mt-1 flex items-center gap-1.5 font-mono text-xs text-emerald-700 dark:text-emerald-400">
+              <Globe className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{formatDisplayUrl(project.url)}</span>
+            </p>
+          </div>
+
           {project.tagline && (
             <p className="mb-4 rounded-2xl border border-emerald-500/20 bg-emerald-50/70 px-4 py-3 text-sm font-medium text-emerald-900 dark:border-emerald-500/25 dark:bg-emerald-950/35 dark:text-emerald-200">
               {project.tagline}
             </p>
           )}
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             <h3 className="text-xs font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">
               Ringkasan Website
             </h3>
-            <div className="space-y-3 text-sm leading-relaxed text-slate-600 sm:text-[15px] dark:text-slate-300">
+            <div className="space-y-2.5 text-sm leading-relaxed text-slate-600 sm:text-[15px] dark:text-slate-300">
               {paragraphs.map((paragraph, idx) => (
                 <p key={idx}>{paragraph}</p>
               ))}
@@ -165,8 +194,8 @@ export function ProjectModal({ project, onClose, onVisit }: ProjectModalProps) {
           </div>
 
           {project.tech_stack.length > 0 && (
-            <div className="mt-6">
-              <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+            <div className="mt-5">
+              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">
                 <Tag className="h-3.5 w-3.5" />
                 Teknologi & Fitur
               </h3>
@@ -184,7 +213,7 @@ export function ProjectModal({ project, onClose, onVisit }: ProjectModalProps) {
           )}
 
           {/* Mini stats */}
-          <div className="mt-6 flex flex-wrap items-center gap-4 border-t border-slate-200/80 pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-slate-200/80 pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
             <span className="inline-flex items-center gap-1.5">
               <MousePointerClick className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               <strong className="font-semibold text-slate-700 dark:text-slate-200">

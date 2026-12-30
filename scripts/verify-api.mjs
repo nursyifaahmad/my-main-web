@@ -77,33 +77,35 @@ async function main() {
   assert.equal(meJson.authenticated, true);
   console.log("  [OK] GET /api/auth/me");
 
-  // 7. Upload thumbnail PNG
+  // 7. Upload thumbnail PNG (Desktop & Smartphone)
   const pngBuffer = Buffer.from(TINY_PNG_BASE64, "base64");
-  const formData = new FormData();
-  formData.append(
-    "file",
-    new Blob([pngBuffer], { type: "image/png" }),
-    "verify-test.png"
-  );
-  const uploadRes = await fetch(`${BASE_URL}/api/admin/upload`, {
-    method: "POST",
-    headers: { Cookie: cookieHeader },
-    body: formData,
-  });
-  assert.equal(uploadRes.status, 201, "POST /api/admin/upload harus 201");
-  const uploadJson = await uploadRes.json();
-  assert.ok(
-    uploadJson.url?.startsWith("/api/uploads/"),
-    "URL hasil upload harus /api/uploads/..."
-  );
+  const uploadTestPng = async (filename) => {
+    const fd = new FormData();
+    fd.append("file", new Blob([pngBuffer], { type: "image/png" }), filename);
+    const res = await fetch(`${BASE_URL}/api/admin/upload`, {
+      method: "POST",
+      headers: { Cookie: cookieHeader },
+      body: fd,
+    });
+    assert.equal(res.status, 201, "POST /api/admin/upload harus 201");
+    const json = await res.json();
+    assert.ok(
+      json.url?.startsWith("/api/uploads/"),
+      "URL hasil upload harus /api/uploads/..."
+    );
+    return json;
+  };
+
+  const uploadJson = await uploadTestPng("verify-desktop.png");
+  const uploadMobileJson = await uploadTestPng("verify-mobile.png");
 
   // Verifikasi file gambar bisa diakses lewat route handler
   const imgRes = await fetch(`${BASE_URL}${uploadJson.url}`);
   assert.equal(imgRes.status, 200, "GET /api/uploads/:filename harus 200");
   assert.equal(imgRes.headers.get("content-type"), "image/png");
-  console.log(`  [OK] Upload & penyajian gambar (${uploadJson.url})`);
+  console.log(`  [OK] Upload & penyajian gambar Desktop & HP (${uploadJson.url})`);
 
-  // 8. CRUD Create Project
+  // 8. CRUD Create Project (dengan thumbnail Desktop & Smartphone)
   const createRes = await fetch(`${BASE_URL}/api/admin/projects`, {
     method: "POST",
     headers: {
@@ -114,9 +116,10 @@ async function main() {
       title: "Proyek Verifikasi Otomatis",
       tagline: "Pengujian end-to-end CRUD Nursyifa Project",
       summary:
-        "Ini adalah data proyek sementara untuk memastikan alur CRUD, upload gambar, dan penghitungan klik berjalan sempurna.",
+        "Ini adalah data proyek sementara untuk memastikan alur CRUD, upload gambar ganda, dan penghitungan klik berjalan sempurna.",
       url: "https://test.an.my.id",
       thumbnail_url: uploadJson.url,
+      mobile_thumbnail_url: uploadMobileJson.url,
       category: "Tools",
       status: "beta",
       tech_stack: ["Next.js", "SQLite"],
@@ -128,7 +131,8 @@ async function main() {
   assert.equal(createRes.status, 201, "POST /api/admin/projects harus 201");
   const created = (await createRes.json()).project;
   assert.ok(created?.id, "Proyek baru harus punya ID");
-  console.log(`  [OK] Create project (id=${created.id})`);
+  assert.equal(created.mobile_thumbnail_url, uploadMobileJson.url);
+  console.log(`  [OK] Create project Desktop+HP (id=${created.id})`);
 
   // 9. CRUD Update Project
   const patchRes = await fetch(`${BASE_URL}/api/admin/projects/${created.id}`, {
@@ -207,11 +211,17 @@ async function main() {
   assert.equal(
     deletedImgRes.status,
     404,
-    "File thumbnail yatim harus otomatis dibersihkan setelah proyek dihapus"
+    "File thumbnail Desktop yatim harus otomatis dibersihkan setelah proyek dihapus"
   );
-  console.log("  [OK] Delete project + cleanup gambar upload otomatis");
+  const deletedMobileImgRes = await fetch(`${BASE_URL}${uploadMobileJson.url}`);
+  assert.equal(
+    deletedMobileImgRes.status,
+    404,
+    "File thumbnail Smartphone yatim harus otomatis dibersihkan setelah proyek dihapus"
+  );
+  console.log("  [OK] Delete project + cleanup gambar upload Desktop & HP otomatis");
 
-  // 14. Proteksi endpoint AI tanpa sesi -> 401
+  // 14. Proteksi endpoint AI & screenshots tanpa sesi -> 401
   const unauthAiRes = await fetch(`${BASE_URL}/api/admin/ai-settings`);
   assert.equal(unauthAiRes.status, 401, "GET /api/admin/ai-settings tanpa sesi harus 401");
   const unauthAnalyzeRes = await fetch(`${BASE_URL}/api/admin/projects/analyze`, {
@@ -220,11 +230,17 @@ async function main() {
     body: JSON.stringify({ url: "https://example.com" }),
   });
   assert.equal(unauthAnalyzeRes.status, 401, "POST /api/admin/projects/analyze tanpa sesi harus 401");
+  const unauthShotsRes = await fetch(`${BASE_URL}/api/admin/projects/screenshots`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url: "https://example.com" }),
+  });
+  assert.equal(unauthShotsRes.status, 401, "POST /api/admin/projects/screenshots tanpa sesi harus 401");
   const unauthModelsRes = await fetch(`${BASE_URL}/api/admin/ai-settings/models`, {
     method: "POST",
   });
   assert.equal(unauthModelsRes.status, 401, "POST /api/admin/ai-settings/models tanpa sesi harus 401");
-  console.log("  [OK] Proteksi endpoint /api/admin/ai-settings, models & analyze tanpa sesi -> 401");
+  console.log("  [OK] Proteksi endpoint /api/admin/ai-settings, models, screenshots & analyze -> 401");
 
   // 15. SSRF Guard menolak alamat lokal, metadata cloud, dan IP Tailscale/privat
   for (const blockedUrl of [
@@ -247,6 +263,15 @@ async function main() {
       `SSRF Guard harus menolak ${blockedUrl} dengan 400`
     );
   }
+  const ssrfShotRes = await fetch(`${BASE_URL}/api/admin/projects/screenshots`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: cookieHeader,
+    },
+    body: JSON.stringify({ url: "http://127.0.0.1:3000" }),
+  });
+  assert.equal(ssrfShotRes.status, 400, "SSRF Guard screenshots harus menolak 127.0.0.1");
   console.log("  [OK] SSRF Guard memblokir localhost, metadata cloud & IP privat");
 
   // 16. AI Settings round-trip: enkripsi, masking & tidak bocor ke publik

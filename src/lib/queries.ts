@@ -19,6 +19,7 @@ interface RawProjectRow {
   summary: string;
   url: string;
   thumbnail_url: string;
+  mobile_thumbnail_url?: string;
   category: string;
   status: string;
   tech_stack: string;
@@ -59,6 +60,7 @@ function toPlainProject(row: RawProjectRow): Project {
     summary: String(row.summary),
     url: String(row.url),
     thumbnail_url: String(row.thumbnail_url || ""),
+    mobile_thumbnail_url: String(row.mobile_thumbnail_url || ""),
     category: String(row.category || "Web App"),
     status: normalizeStatus(String(row.status)),
     tech_stack: parseTechStack(String(row.tech_stack || "[]")),
@@ -132,6 +134,7 @@ export interface CreateProjectInput {
   summary: string;
   url: string;
   thumbnail_url: string;
+  mobile_thumbnail_url: string;
   category: string;
   status: ProjectStatus;
   tech_stack: string[];
@@ -147,9 +150,9 @@ export function createProject(input: CreateProjectInput): Project {
   const result = db
     .prepare(
       `INSERT INTO projects (
-        slug, title, tagline, summary, url, thumbnail_url,
+        slug, title, tagline, summary, url, thumbnail_url, mobile_thumbnail_url,
         category, status, tech_stack, featured, is_published, sort_order
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       slug,
@@ -158,6 +161,7 @@ export function createProject(input: CreateProjectInput): Project {
       input.summary,
       input.url,
       input.thumbnail_url,
+      input.mobile_thumbnail_url,
       input.category,
       input.status,
       JSON.stringify(input.tech_stack),
@@ -185,12 +189,14 @@ export function cleanupUnusedLocalUpload(
   const inUse = excludeProjectId
     ? (db
         .prepare(
-          "SELECT COUNT(*) as count FROM projects WHERE thumbnail_url = ? AND id != ?"
+          "SELECT COUNT(*) as count FROM projects WHERE (thumbnail_url = ? OR mobile_thumbnail_url = ?) AND id != ?"
         )
-        .get(thumbnailUrl, excludeProjectId) as { count: number })
+        .get(thumbnailUrl, thumbnailUrl, excludeProjectId) as { count: number })
     : (db
-        .prepare("SELECT COUNT(*) as count FROM projects WHERE thumbnail_url = ?")
-        .get(thumbnailUrl) as { count: number });
+        .prepare(
+          "SELECT COUNT(*) as count FROM projects WHERE thumbnail_url = ? OR mobile_thumbnail_url = ?"
+        )
+        .get(thumbnailUrl, thumbnailUrl) as { count: number });
 
   if (inUse.count === 0) {
     const filePath = path.join(getUploadsDir(), filename);
@@ -218,6 +224,8 @@ export function updateProject(
       ? ensureUniqueSlug(slugify(nextTitle), id)
       : existing.slug;
   const nextThumbnail = patch.thumbnail_url ?? existing.thumbnail_url;
+  const nextMobileThumbnail =
+    patch.mobile_thumbnail_url ?? existing.mobile_thumbnail_url;
 
   db.prepare(
     `UPDATE projects SET
@@ -227,6 +235,7 @@ export function updateProject(
       summary = ?,
       url = ?,
       thumbnail_url = ?,
+      mobile_thumbnail_url = ?,
       category = ?,
       status = ?,
       tech_stack = ?,
@@ -242,6 +251,7 @@ export function updateProject(
     patch.summary ?? existing.summary,
     patch.url ?? existing.url,
     nextThumbnail,
+    nextMobileThumbnail,
     patch.category ?? existing.category,
     patch.status ?? existing.status,
     JSON.stringify(patch.tech_stack ?? existing.tech_stack),
@@ -254,9 +264,19 @@ export function updateProject(
   if (
     existing.thumbnail_url &&
     existing.thumbnail_url !== nextThumbnail &&
+    existing.thumbnail_url !== nextMobileThumbnail &&
     existing.thumbnail_url.startsWith("/api/uploads/")
   ) {
     cleanupUnusedLocalUpload(existing.thumbnail_url, id);
+  }
+
+  if (
+    existing.mobile_thumbnail_url &&
+    existing.mobile_thumbnail_url !== nextMobileThumbnail &&
+    existing.mobile_thumbnail_url !== nextThumbnail &&
+    existing.mobile_thumbnail_url.startsWith("/api/uploads/")
+  ) {
+    cleanupUnusedLocalUpload(existing.mobile_thumbnail_url, id);
   }
 
   return getProjectById(id);
@@ -271,6 +291,9 @@ export function deleteProject(id: number): boolean {
   if (Number(res.changes) > 0) {
     if (existing.thumbnail_url.startsWith("/api/uploads/")) {
       cleanupUnusedLocalUpload(existing.thumbnail_url);
+    }
+    if (existing.mobile_thumbnail_url.startsWith("/api/uploads/")) {
+      cleanupUnusedLocalUpload(existing.mobile_thumbnail_url);
     }
     return true;
   }

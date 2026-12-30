@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { DeviceShowcasePreview } from "@/components/DeviceShowcasePreview";
 import { StatusBadge } from "@/components/StatusBadge";
 import type { Project, ProjectStatus } from "@/lib/types";
 import { ProjectFormModal } from "./ProjectFormModal";
@@ -217,17 +218,16 @@ export function ProjectManager({ initialProjects }: ProjectManagerProps) {
                   >
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3.5">
-                        {project.thumbnail_url ? (
-                          <img
-                            src={project.thumbnail_url}
-                            alt={project.title}
-                            className="h-12 w-20 shrink-0 rounded-xl border border-slate-200/80 bg-slate-900 object-cover dark:border-slate-700"
+                        <div className="h-12 w-20 shrink-0 overflow-hidden rounded-xl border border-slate-200/80 shadow-2xs dark:border-slate-700">
+                          <DeviceShowcasePreview
+                            desktopImage={project.thumbnail_url}
+                            mobileImage={project.mobile_thumbnail_url}
+                            title={project.title}
+                            url={project.url}
+                            mode="combined"
+                            variant="compact"
                           />
-                        ) : (
-                          <div className="flex h-12 w-20 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-700 to-slate-900 text-white">
-                            <Globe className="h-5 w-5 opacity-80" />
-                          </div>
-                        )}
+                        </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <p className="truncate font-bold text-slate-900 dark:text-white">
