@@ -598,7 +598,7 @@ async function captureViaThumIo(
   try {
     const endpoint =
       device === "mobile"
-        ? `https://image.thum.io/get/viewportWidth/390/width/390/crop/844/noanimate/${pageUrl}`
+        ? `https://image.thum.io/get/iphone6/width/390/crop/844/noanimate/${pageUrl}`
         : `https://image.thum.io/get/width/1280/crop/800/noanimate/${pageUrl}`;
 
     const res = await fetch(endpoint, {

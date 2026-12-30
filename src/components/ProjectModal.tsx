@@ -92,7 +92,7 @@ export function ProjectModal({ project, onClose, onVisit }: ProjectModalProps) {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Unified Device Mockup Preview Stage */}
-        <div className="relative h-68 w-full shrink-0 overflow-hidden sm:h-76">
+        <div className="relative h-72 w-full shrink-0 overflow-hidden sm:h-80">
           <DeviceShowcasePreview
             desktopImage={project.thumbnail_url}
             mobileImage={project.mobile_thumbnail_url}

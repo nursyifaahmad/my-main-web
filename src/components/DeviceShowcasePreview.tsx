@@ -73,17 +73,17 @@ export function DeviceShowcasePreview({
       {/* === MODE: COMBINED (Desktop Website + Smartphone) === */}
       {mode === "combined" && (
         <div
-          className={`relative flex h-full w-full items-end ${
+          className={`relative flex h-full w-full ${
             isCompact
-              ? "px-2 pt-2 pb-1.5"
+              ? "items-end px-2 pt-2 pb-1.5"
               : isCard
-                ? "px-4 pt-11 pb-2.5"
-                : "justify-center px-5 pt-15 pb-13 sm:px-8"
+                ? "items-end px-4 pt-11 pb-2.5"
+                : "items-center justify-center px-5 pt-14 pb-13 sm:px-8"
           }`}
         >
           <div
             className={`relative flex w-full items-end ${
-              isCompact ? "h-full" : isCard ? "h-full" : "h-full max-w-[430px]"
+              isCompact ? "h-full" : isCard ? "h-full" : "max-w-[360px] sm:max-w-[385px]"
             }`}
           >
             {/* Desktop Browser Mockup (Left / Back) */}
@@ -93,7 +93,7 @@ export function DeviceShowcasePreview({
                   ? "w-[78%] rounded-md"
                   : isCard
                     ? "w-[78%] rounded-xl"
-                    : "w-[78%] rounded-xl sm:rounded-2xl"
+                    : "w-[77%] rounded-xl sm:rounded-2xl"
               } ${interactiveHover ? "group-hover:scale-[1.015]" : ""}`}
             >
               {/* Browser Top Chrome */}
@@ -154,7 +154,7 @@ export function DeviceShowcasePreview({
                   ? "w-[27%] rounded-[6px] border-[1.5px] border-slate-800 p-[1px]"
                   : isCard
                     ? "w-[25%] max-w-[84px] rounded-[13px] border-[2.5px] border-slate-800 p-[2px]"
-                    : "w-[24%] max-w-[116px] rounded-[16px] border-[3px] border-slate-800 p-[2.5px]"
+                    : "w-[25%] max-w-[98px] rounded-[15px] border-[3px] border-slate-800 p-[2.5px]"
               } ${
                 interactiveHover
                   ? "group-hover:-translate-y-1.5 group-hover:scale-[1.04]"
